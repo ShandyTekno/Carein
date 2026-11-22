@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/dummy_models.dart';
@@ -7,7 +8,7 @@ import '../theme/app_theme.dart';
 
 /// Product photo widget that loads from asset with seamless fallback to icon.
 class ProductImage extends StatelessWidget {
-  const ProductImage({super.key, required this.product, this.size = 84, this.width});
+  const ProductImage({super.key, required this.product, this.size = 88, this.width});
 
   final Product product;
   final double size;
@@ -19,16 +20,15 @@ class ProductImage extends StatelessWidget {
       width: width ?? size,
       height: size,
       decoration: BoxDecoration(
-        color: Colors.white,
         gradient: LinearGradient(
           colors: [
-            product.tint.withValues(alpha: 0.16),
-            product.tint.withValues(alpha: 0.05),
+            product.tint.withValues(alpha: 0.14),
+            product.tint.withValues(alpha: 0.04),
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.border),
       ),
       clipBehavior: Clip.antiAlias,
@@ -44,7 +44,7 @@ class ProductImage extends StatelessWidget {
 
   Widget _iconFallback() {
     return Center(
-      child: Icon(product.icon, size: size * 0.42, color: product.tint),
+      child: Icon(product.icon, size: size * 0.44, color: product.tint),
     );
   }
 }
@@ -83,142 +83,205 @@ class ProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = AppTheme.isDark(context);
+    final accent = Theme.of(context).colorScheme.primary;
+
     return GestureDetector(
       onTap: () => _openDetail(context),
       child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: AppTheme.card(),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ProductImage(product: product, size: 88),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: AppColors.lightBlue,
-                              borderRadius: BorderRadius.circular(20),
+        decoration: AppTheme.adaptiveCard(context, radius: 20),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ProductImage(product: product, size: 86),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 9, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: accent.withValues(alpha: dark ? 0.22 : 0.12),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                product.category,
+                                style: GoogleFonts.nunito(
+                                  fontSize: 10.5,
+                                  color: accent,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
                             ),
-                            child: Text(
-                              product.category,
-                              style: const TextStyle(
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                product.brand.toUpperCase(),
+                                style: GoogleFonts.nunito(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.textSecondary(context),
+                                  letterSpacing: 0.6,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          product.name,
+                          style: GoogleFonts.nunito(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.textPrimary(context),
+                            height: 1.2,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            Text(
+                              product.price,
+                              style: GoogleFonts.nunito(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w900,
+                                color: accent,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              '· ${product.size}',
+                              style: GoogleFonts.nunito(
                                 fontSize: 11.5,
-                                color: AppColors.blue,
+                                color: AppColors.grey,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            product.brand.toUpperCase(),
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.grey,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        product.name,
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Text(
-                            product.price,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.blue,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            '•  ${product.size}',
-                            style: const TextStyle(fontSize: 11.5, color: AppColors.grey),
-                          ),
-                        ],
-                      ),
-                    ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+
+              // Description
+              Text(
+                product.description,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.nunito(
+                  fontSize: 13,
+                  color: AppColors.grey,
+                  fontWeight: FontWeight.w600,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // Reason card
+              Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: AppColors.lightPrimary,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: AppColors.primary.withValues(alpha: 0.14),
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              product.description,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, color: AppColors.grey, height: 1.4),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.softPurple,
-                borderRadius: BorderRadius.circular(14),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.eco_rounded,
+                        size: 15, color: AppColors.primary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        product.reason,
+                        style: GoogleFonts.nunito(
+                          fontSize: 12.5,
+                          color: AppColors.navy,
+                          fontWeight: FontWeight.w600,
+                          height: 1.35,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              const SizedBox(height: 14),
+
+              // Action buttons
+              Row(
                 children: [
-                  const Icon(Icons.auto_awesome, size: 16, color: AppColors.purple),
-                  const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      product.reason,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: AppColors.purple,
-                        fontWeight: FontWeight.w500,
-                        height: 1.35,
+                    child: OutlinedButton.icon(
+                      onPressed: () => _openDetail(context),
+                      icon: const Icon(Icons.info_outline_rounded, size: 16),
+                      label: Text('Detail', style: GoogleFonts.nunito()),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => _openShop(context),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        decoration: BoxDecoration(
+                          gradient: AppTheme.brandGradient,
+                          borderRadius: BorderRadius.circular(12),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.primary.withValues(alpha: 0.28),
+                              blurRadius: 12,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.shopping_bag_outlined,
+                                size: 15, color: Colors.white),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Beli Online',
+                              style: GoogleFonts.nunito(
+                                color: Colors.white,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => _openDetail(context),
-                    icon: const Icon(Icons.visibility_outlined, size: 16),
-                    label: const Text('Detail Produk'),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 11),
-                      side: const BorderSide(color: AppColors.border),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: () => _openShop(context),
-                    icon: const Icon(Icons.shopping_bag_outlined, size: 16),
-                    label: const Text('Beli Online'),
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 11),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -242,46 +305,67 @@ class MiniProductCard extends StatelessWidget {
                 ),
               ),
       child: Container(
-        width: 172,
-        padding: const EdgeInsets.all(12),
-        decoration: AppTheme.card(radius: 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ProductImage(product: product, size: 94, width: double.infinity),
-            const SizedBox(height: 10),
-            Text(
-              product.brand.toUpperCase(),
-              style: const TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
-                color: AppColors.blue,
-                letterSpacing: 0.6,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              product.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.25),
-            ),
-            const Spacer(),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  product.price,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.blue,
-                  ),
+        width: 170,
+        decoration: AppTheme.card(radius: 18),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ProductImage(product: product, size: 96, width: double.infinity),
+              const SizedBox(height: 10),
+              Text(
+                product.brand.toUpperCase(),
+                style: GoogleFonts.nunito(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primary,
+                  letterSpacing: 0.6,
                 ),
-                const Icon(Icons.arrow_forward_rounded, size: 14, color: AppColors.grey),
-              ],
-            ),
-          ],
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 3),
+              Text(
+                product.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.nunito(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.navy,
+                  height: 1.2,
+                ),
+              ),
+              const Spacer(),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    product.price,
+                    style: GoogleFonts.nunito(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  Container(
+                    width: 26,
+                    height: 26,
+                    decoration: BoxDecoration(
+                      color: AppColors.lightPrimary,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.arrow_forward_rounded,
+                      size: 13,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

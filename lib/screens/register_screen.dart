@@ -1,5 +1,9 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../core/supabase_config.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_button.dart';
@@ -21,9 +25,27 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _confirm = TextEditingController();
   bool _isLoading = false;
   bool _isLoadingGoogle = false;
+  StreamSubscription<AuthState>? _authSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _authSub = SupabaseConfig.client?.auth.onAuthStateChange.listen((data) {
+      if (data.event == AuthChangeEvent.signedIn && data.session != null) {
+        AuthService.syncUserFromSupabase();
+        if (mounted) {
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(builder: (_) => const MainShell()),
+            (route) => false,
+          );
+        }
+      }
+    });
+  }
 
   @override
   void dispose() {
+    _authSub?.cancel();
     _name.dispose();
     _email.dispose();
     _password.dispose();
@@ -41,19 +63,29 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final password = _password.text;
     final confirm = _confirm.text;
 
-    if (name.isEmpty || email.isEmpty || password.isEmpty) {
-      _showMessage('Silakan lengkapi semua kolom.');
-      return;
-    }
-    if (password.length < 6) {
-      _showMessage('Password minimal harus 6 karakter.');
-      return;
-    }
-    if (password != confirm) {
-      _showMessage('Konfirmasi password tidak cocok.');
+    // ── Validasi Sisi Input Form (Client-Side) ─────────────────────────────
+    if (name.isEmpty || email.isEmpty || password.isEmpty || confirm.isEmpty) {
+      _showMessage('Silakan lengkapi semua kolom pendaftaran.');
       return;
     }
 
+    final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+    if (!emailRegex.hasMatch(email)) {
+      _showMessage('Format email tidak valid (contoh: nama@email.com).');
+      return;
+    }
+
+    if (password.length < 6) {
+      _showMessage('Kata sandi minimal harus 6 karakter.');
+      return;
+    }
+
+    if (password != confirm) {
+      _showMessage('Konfirmasi kata sandi tidak cocok.');
+      return;
+    }
+
+    // ── Validasi Sisi Server (Supabase Auth) ────────────────────────────────
     setState(() => _isLoading = true);
     try {
       final hasActiveSession = await AuthService.signUpWithEmail(
@@ -64,7 +96,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (!mounted) return;
 
       if (hasActiveSession) {
-        _showMessage('Akun berhasil dibuat!');
+        _showMessage('Akun berhasil dibuat dan tervalidasi! ✅');
         Navigator.of(context).pushAndRemoveUntil(
           MaterialPageRoute(builder: (_) => const MainShell()),
           (route) => false,
@@ -73,15 +105,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
         await showDialog<void>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const Text('Verifikasi Email Diperlukan'),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            title: Row(
+              children: [
+                const Icon(Icons.mark_email_unread_rounded, color: AppColors.primary),
+                const SizedBox(width: 8),
+                const Text('Verifikasi Email Diperlukan'),
+              ],
+            ),
             content: const Text(
               'Pendaftaran akun di Supabase berhasil!\n\n'
               'Link verifikasi telah dikirimkan ke email Anda. Silakan buka kotak masuk email untuk memverifikasi akun sebelum login.\n\n'
-              '💡 Tips: Anda juga dapat mematikan opsi "Confirm email" di Supabase Dashboard (Auth > Providers > Email) jika ingin login tanpa verifikasi.',
+              '💡 Tips: Anda juga dapat mematikan opsi "Confirm email" di Supabase Dashboard (Auth > Providers > Email) jika ingin login tanpa verifikasi email.',
             ),
             actions: [
-              TextButton(
+              FilledButton(
                 onPressed: () => Navigator.of(ctx).pop(),
+                style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
                 child: const Text('OK, Kembali ke Login'),
               ),
             ],
@@ -92,7 +132,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
       }
     } catch (e) {
       if (!mounted) return;
-      _showMessage('Gagal mendaftar: ${e.toString()}');
+      final rawErr = e.toString().toLowerCase();
+      String friendlyMessage = 'Gagal mendaftar: $e';
+
+      if (rawErr.contains('user already registered') || rawErr.contains('already exists')) {
+        friendlyMessage = 'Email ini sudah terdaftar. Silakan langsung masuk ke akun Anda.';
+      } else if (rawErr.contains('password') && rawErr.contains('least 6')) {
+        friendlyMessage = 'Kata sandi minimal harus 6 karakter.';
+      } else if (rawErr.contains('invalid email') || rawErr.contains('email_address_invalid')) {
+        friendlyMessage = 'Alamat email tidak valid menurut server Supabase.';
+      } else if (rawErr.contains('network') || rawErr.contains('socket') || rawErr.contains('failed host lookup')) {
+        friendlyMessage = 'Tidak dapat terhubung ke internet atau server Supabase.';
+      }
+
+      _showMessage(friendlyMessage);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -101,13 +154,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Future<void> _signUpWithGoogle() async {
     setState(() => _isLoadingGoogle = true);
     try {
-      await AuthService.signInWithGoogle();
+      final status = await AuthService.signInWithGoogle();
       if (!mounted) return;
-      _showMessage('Berhasil masuk dengan Google!');
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const MainShell()),
-        (route) => false,
-      );
+      if (status == GoogleAuthStatus.signedInDemo) {
+        _showMessage('Berhasil masuk dengan Google!');
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const MainShell()),
+          (route) => false,
+        );
+      } else {
+        _showMessage('Pilih akun Gmail Anda di browser untuk melanjutkan...');
+      }
     } catch (e) {
       if (!mounted) return;
       _showMessage('Gagal mendaftar dengan Google: $e');
@@ -118,64 +175,93 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final textPrimary = AppTheme.textPrimary(context);
+    final textSecondary = AppTheme.textSecondary(context);
+
     return Scaffold(
+      backgroundColor: AppTheme.bgColor(context),
       appBar: AppBar(),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Create Account',
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(22, 8, 22, 28),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Buat Akun Baru',
+                    style: TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w900,
+                      color: textPrimary,
+                      letterSpacing: -0.5,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Mulai lacak kesehatan kulit wajah Anda bersama AI',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: AppTheme.adaptiveCard(context, radius: 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        GoogleSignInButton(
+                          label: 'Daftar dengan Google',
+                          isLoading: _isLoadingGoogle,
+                          onPressed: _signUpWithGoogle,
+                        ),
+                        const SizedBox(height: 18),
+                        _buildOrDivider(),
+                        const SizedBox(height: 18),
+                        AppTextField(
+                          controller: _name,
+                          label: 'Nama Lengkap',
+                          icon: Icons.person_outline_rounded,
+                        ),
+                        const SizedBox(height: 12),
+                        AppTextField(
+                          controller: _email,
+                          label: 'Alamat Email',
+                          icon: Icons.mail_outline_rounded,
+                          keyboardType: TextInputType.emailAddress,
+                        ),
+                        const SizedBox(height: 12),
+                        AppTextField(
+                          controller: _password,
+                          label: 'Kata Sandi (min. 6 karakter)',
+                          icon: Icons.lock_outline_rounded,
+                          isPassword: true,
+                        ),
+                        const SizedBox(height: 12),
+                        AppTextField(
+                          controller: _confirm,
+                          label: 'Konfirmasi Kata Sandi',
+                          icon: Icons.lock_reset_rounded,
+                          isPassword: true,
+                        ),
+                        const SizedBox(height: 22),
+                        AppButton(
+                          label: 'Buat Akun Sekarang',
+                          isLoading: _isLoading,
+                          useGradient: true,
+                          onPressed: _register,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 6),
-              const Text(
-                'Start tracking your skin health with AI',
-                style: TextStyle(fontSize: 14.5, color: AppColors.grey),
-              ),
-              const SizedBox(height: 24),
-              GoogleSignInButton(
-                label: 'Sign up with Google',
-                isLoading: _isLoadingGoogle,
-                onPressed: _signUpWithGoogle,
-              ),
-              const SizedBox(height: 22),
-              _buildOrDivider(),
-              const SizedBox(height: 22),
-              AppTextField(
-                controller: _name,
-                label: 'Full Name',
-                icon: Icons.person_outline_rounded,
-              ),
-              const SizedBox(height: 14),
-              AppTextField(
-                controller: _email,
-                label: 'Email',
-                icon: Icons.mail_outline_rounded,
-                keyboardType: TextInputType.emailAddress,
-              ),
-              const SizedBox(height: 14),
-              AppTextField(
-                controller: _password,
-                label: 'Password',
-                icon: Icons.lock_outline_rounded,
-                isPassword: true,
-              ),
-              const SizedBox(height: 14),
-              AppTextField(
-                controller: _confirm,
-                label: 'Confirm Password',
-                icon: Icons.lock_reset_rounded,
-                isPassword: true,
-              ),
-              const SizedBox(height: 28),
-              AppButton(
-                label: _isLoading ? 'Creating Account...' : 'Create Account',
-                onPressed: _isLoading ? null : _register,
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -189,11 +275,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 14),
           child: Text(
-            'OR',
+            'ATAU',
             style: TextStyle(
               fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppColors.grey,
+              fontWeight: FontWeight.w700,
+              color: AppColors.lightGrey,
+              letterSpacing: 0.5,
             ),
           ),
         ),

@@ -4,9 +4,13 @@ import 'core/supabase_config.dart';
 import 'screens/splash_screen.dart';
 import 'services/auth_service.dart';
 import 'theme/app_theme.dart';
+import 'theme/theme_controller.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Muat preferensi tema & tampilan tersimpan
+  await ThemeController.initialize();
 
   // Inisialisasi Supabase (jika kredensial sudah diisi di SupabaseConfig)
   await SupabaseConfig.initialize();
@@ -22,11 +26,27 @@ class CareinApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Carein',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      home: const SplashScreen(),
+    return ValueListenableBuilder<AppSettingsState>(
+      valueListenable: ThemeController.notifier,
+      builder: (context, settings, _) {
+        return MaterialApp(
+          title: 'Carein',
+          debugShowCheckedModeBanner: false,
+          themeMode: settings.themeMode,
+          theme: AppTheme.buildLight(settings.palette),
+          darkTheme: AppTheme.buildDark(settings.palette),
+          builder: (context, child) {
+            final mq = MediaQuery.of(context);
+            return MediaQuery(
+              data: mq.copyWith(
+                textScaler: TextScaler.linear(settings.textScale),
+              ),
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
+          home: const SplashScreen(),
+        );
+      },
     );
   }
 }

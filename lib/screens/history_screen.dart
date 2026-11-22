@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import '../models/dummy_models.dart';
 import '../services/analysis_service.dart';
@@ -50,17 +51,26 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('Hapus Riwayat'),
-        content: const Text(
-            'Semua riwayat analisis akan dihapus permanen. Lanjutkan?'),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text('Hapus Riwayat',
+            style: GoogleFonts.nunito(fontWeight: FontWeight.w800)),
+        content: Text(
+            'Semua riwayat analisis akan dihapus permanen. Lanjutkan?',
+            style: GoogleFonts.nunito()),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Batal')),
+            onPressed: () => Navigator.pop(context, false),
+            child: Text('Batal',
+                style: GoogleFonts.nunito(fontWeight: FontWeight.w700)),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-            child: const Text('Hapus'),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.danger,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
+            ),
+            child: Text('Hapus', style: GoogleFonts.nunito()),
           ),
         ],
       ),
@@ -75,51 +85,74 @@ class _HistoryScreenState extends State<HistoryScreen> {
     return SafeArea(
       child: RefreshIndicator(
         onRefresh: _loadHistory,
-        color: AppColors.purple,
+        color: AppColors.primary,
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
               sliver: SliverToBoxAdapter(
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Analysis History',
-                              style: TextStyle(
-                                  fontSize: 24, fontWeight: FontWeight.w700)),
-                          SizedBox(height: 4),
-                          Text('Tap an item to see the full analysis',
-                              style: TextStyle(
-                                  fontSize: 14, color: AppColors.grey)),
+                          Text(
+                            'Riwayat Analisis',
+                            style: GoogleFonts.nunito(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w900,
+                              color: AppTheme.textPrimary(context),
+                              letterSpacing: -0.3,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Pantau perkembangan kesehatan kulitmu',
+                            style: GoogleFonts.nunito(
+                              fontSize: 13.5,
+                              color: AppTheme.textSecondary(context),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ],
                       ),
                     ),
                     if (_items != null && _items!.isNotEmpty)
-                      IconButton(
-                        tooltip: 'Hapus semua riwayat',
-                        onPressed: _clearHistory,
-                        icon: const Icon(Icons.delete_sweep_outlined,
-                            color: AppColors.danger),
+                      GestureDetector(
+                        onTap: _clearHistory,
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: AppColors.softRose,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(Icons.delete_outline_rounded,
+                              color: AppColors.danger, size: 20),
+                        ),
                       ),
                   ],
                 ),
               ),
             ),
             const SliverToBoxAdapter(child: SizedBox(height: 20)),
+
             if (_loading)
-              const SliverFillRemaining(
+              SliverFillRemaining(
                 child: Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      CircularProgressIndicator(color: AppColors.purple),
-                      SizedBox(height: 16),
-                      Text('Memuat riwayat dari Supabase...',
-                          style: TextStyle(color: AppColors.grey)),
+                      const CircularProgressIndicator(color: AppColors.primary),
+                      const SizedBox(height: 16),
+                      Text(
+                        'Memuat riwayat...',
+                        style: GoogleFonts.nunito(
+                            color: AppColors.grey, fontSize: 13.5),
+                      ),
                     ],
                   ),
                 ),
@@ -127,55 +160,99 @@ class _HistoryScreenState extends State<HistoryScreen> {
             else if (_error != null)
               SliverFillRemaining(
                 child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.cloud_off_rounded,
-                          size: 48, color: AppColors.grey),
-                      const SizedBox(height: 12),
-                      Text(_error!,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 32),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 68,
+                          height: 68,
+                          decoration: BoxDecoration(
+                            color: AppColors.softRose,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: const Icon(Icons.cloud_off_rounded,
+                              size: 34, color: AppColors.danger),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          _error!,
                           textAlign: TextAlign.center,
-                          style:
-                              const TextStyle(color: AppColors.grey, fontSize: 13)),
-                      const SizedBox(height: 16),
-                      OutlinedButton.icon(
-                        onPressed: _loadHistory,
-                        icon: const Icon(Icons.refresh_rounded),
-                        label: const Text('Coba lagi'),
-                      ),
-                    ],
+                          style: GoogleFonts.nunito(
+                              color: AppColors.grey, fontSize: 13),
+                        ),
+                        const SizedBox(height: 16),
+                        OutlinedButton.icon(
+                          onPressed: _loadHistory,
+                          icon: const Icon(Icons.refresh_rounded),
+                          label: Text('Coba lagi', style: GoogleFonts.nunito()),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               )
             else if (_items == null || _items!.isEmpty)
-              const SliverFillRemaining(
+              SliverFillRemaining(
                 child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.history_rounded,
-                          size: 64, color: AppColors.softBlue),
-                      SizedBox(height: 16),
-                      Text('Belum ada riwayat analisis',
-                          style: TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.w600)),
-                      SizedBox(height: 6),
-                      Text('Lakukan analisis wajah pertama Anda!',
-                          style:
-                              TextStyle(fontSize: 13, color: AppColors.grey)),
-                    ],
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 32),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 80,
+                          height: 80,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [
+                                Color(0xFFCCFBF1),
+                                Color(0xFFF0FDFA)
+                              ],
+                            ),
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          child: const Icon(
+                            Icons.bar_chart_rounded,
+                            size: 40,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        Text(
+                          'Belum Ada Riwayat',
+                          style: GoogleFonts.nunito(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.navy,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Mulai analisis kulit pertamamu untuk melacak kondisi jerawat dan kelembapan wajah.',
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.nunito(
+                            fontSize: 13.5,
+                            color: AppColors.grey,
+                            fontWeight: FontWeight.w600,
+                            height: 1.45,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               )
             else
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate(
                     (context, i) {
                       final item = _items![i];
                       return Padding(
-                        padding: const EdgeInsets.only(bottom: 14),
+                        padding: const EdgeInsets.only(bottom: 12),
                         child: _HistoryItem(
                           result: item,
                           index: i,
@@ -214,55 +291,96 @@ class _HistoryItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Temukan nilai acne untuk tampilkan badge
     final acneMetric = result.metrics
-        .where((m) => m.label == 'Acne')
+        .where((m) =>
+            m.label.toLowerCase().contains('acne') ||
+            m.label.toLowerCase().contains('jerawat'))
         .firstOrNull;
 
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: AppTheme.card(),
-        child: Row(
-          children: [
-            ScoreRing(score: result.score, size: 60, strokeWidth: 6, fontSize: 18),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(result.date,
-                      style: const TextStyle(
-                          fontSize: 15, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 4),
-                  Text('${result.skinType} Skin',
-                      style: const TextStyle(
-                          fontSize: 13, color: AppColors.grey)),
-                  if (acneMetric != null) ...[
+        decoration: AppTheme.adaptiveCard(context, radius: 20),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              ScoreRing(
+                score: result.score,
+                size: 54,
+                strokeWidth: 5.0,
+                fontSize: 16,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      result.date,
+                      style: GoogleFonts.nunito(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.textPrimary(context),
+                      ),
+                    ),
                     const SizedBox(height: 6),
-                    Row(
+                    Wrap(
+                      spacing: 6,
                       children: [
-                        Icon(Icons.bubble_chart_rounded,
-                            size: 13,
-                            color: acneMetric.color.withValues(alpha: 0.9)),
-                        const SizedBox(width: 4),
-                        Text(
-                          'Acne: ${acneMetric.level}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: acneMetric.color,
-                            fontWeight: FontWeight.w600,
-                          ),
+                        _Chip(
+                          label: 'Kulit ${result.skinType}',
+                          color: AppColors.primary,
                         ),
+                        if (acneMetric != null)
+                          _Chip(
+                            label: 'Jerawat: ${acneMetric.level}',
+                            color: acneMetric.color,
+                          ),
                       ],
                     ),
                   ],
-                ],
+                ),
               ),
-            ),
-            const Icon(Icons.chevron_right_rounded, color: AppColors.grey),
-          ],
+              const SizedBox(width: 8),
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: AppColors.lightPrimary,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.arrow_forward_ios_rounded,
+                    size: 13, color: AppColors.primary),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Chip extends StatelessWidget {
+  const _Chip({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        label,
+        style: GoogleFonts.nunito(
+          fontSize: 11.5,
+          color: color,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );

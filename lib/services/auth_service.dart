@@ -1,17 +1,25 @@
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:http/http.dart' as http;
-
 import '../core/supabase_config.dart';
+import 'analysis_service.dart';
+
+/// Hasil proses login Google OAuth
+enum GoogleAuthStatus {
+  /// Browser OAuth Google berhasil dibuka, menunggu redirect callback ke aplikasi
+  oauthBrowserLaunched,
+  /// Fallback demo (Google Provider belum diaktifkan di Supabase Dashboard)
+  signedInDemo,
+}
 
 class AuthService {
   AuthService._();
 
   static final ValueNotifier<String> userNameNotifier =
-      ValueNotifier<String>('Shandy');
+      ValueNotifier<String>('Tamu');
   static final ValueNotifier<String> userEmailNotifier =
-      ValueNotifier<String>('shandy@carein.app');
+      ValueNotifier<String>('');
   static final ValueNotifier<String?> userAvatarNotifier =
       ValueNotifier<String?>(null);
 
@@ -29,7 +37,6 @@ class AuthService {
         headers: {'apikey': SupabaseConfig.supabaseAnonKey},
       ).timeout(const Duration(seconds: 3));
 
-      // Jika status 400 dan mengandung 'provider is not enabled', berarti belum disetup
       if (res.statusCode == 400 && res.body.contains('provider is not enabled')) {
         return false;
       }
@@ -51,7 +58,7 @@ class AuthService {
     });
   }
 
-  /// Sinkronisasi info pengguna saat ini dari Supabase Auth jika ada
+  /// Sinkronisasi info pengguna saat ini dari Supabase Auth secara dinamis
   static void syncUserFromSupabase() {
     final client = SupabaseConfig.client;
     if (client == null) return;
@@ -59,24 +66,33 @@ class AuthService {
     final user = client.auth.currentUser;
     if (user != null) {
       final meta = user.userMetadata ?? {};
-      final name = meta['full_name'] ?? meta['name'] ?? user.email?.split('@').first ?? 'User';
+      String name = meta['full_name'] as String? ?? meta['name'] as String? ?? '';
+      
+      // Jika full_name belum ada di metadata, ekstrak dari prefix email dan rapikan
+      if (name.trim().isEmpty && user.email != null && user.email!.isNotEmpty) {
+        final prefix = user.email!.split('@').first;
+        if (prefix.isNotEmpty) {
+          name = prefix[0].toUpperCase() + prefix.substring(1);
+        }
+      }
+
+      if (name.trim().isEmpty) name = 'Pengguna';
+
       final email = user.email ?? '';
       final avatar = meta['avatar_url'] ?? meta['picture'];
 
-      userNameNotifier.value = name.toString();
+      userNameNotifier.value = name;
       userEmailNotifier.value = email;
       userAvatarNotifier.value = avatar?.toString();
     } else {
-      userNameNotifier.value = 'User';
+      userNameNotifier.value = 'Pengguna';
       userEmailNotifier.value = '';
       userAvatarNotifier.value = null;
     }
   }
 
-  /// Login / Registrasi Otomatis lewat Google.
-  /// Jika Google Provider aktif di Supabase, jalankan OAuth resmi.
-  /// Jika belum disetup di Supabase Dashboard, fallback ke akun demo Google agar aplikasi tetap berfungsi.
-  static Future<bool> signInWithGoogle() async {
+  /// Login / Registrasi Otomatis lewat Gmail (Google OAuth Supabase)
+  static Future<GoogleAuthStatus> signInWithGoogle() async {
     final client = SupabaseConfig.client;
 
     if (client != null) {
@@ -86,22 +102,33 @@ class AuthService {
           await client.auth.signInWithOAuth(
             OAuthProvider.google,
             redirectTo: kIsWeb ? null : 'io.supabase.carein://login-callback/',
+            authScreenLaunchMode: LaunchMode.externalApplication,
           );
-          syncUserFromSupabase();
-          return true;
+          return GoogleAuthStatus.oauthBrowserLaunched;
         } catch (e) {
           debugPrint('[AuthService] Error signInWithGoogle: $e');
+          rethrow;
         }
       } else {
-        debugPrint('[AuthService] Google OAuth belum diaktifkan di Supabase Dashboard. Menggunakan akun demo Google.');
+        debugPrint(
+            '[AuthService] Google OAuth belum diaktifkan di Supabase Dashboard. Menggunakan akun demo Google.');
       }
     }
 
-    // Masuk dengan Akun Simulasi Google untuk demonstrasi
-    userNameNotifier.value = 'Budi Santoso (Google)';
+    // Masuk dengan Akun Simulasi Google jika Provider Google belum di-enable di Supabase
+    userNameNotifier.value = 'Budi Santoso';
     userEmailNotifier.value = 'budisantoso@gmail.com';
     userAvatarNotifier.value = null;
-    return true;
+
+    if (client != null && client.auth.currentUser == null) {
+      try {
+        await client.auth.signInAnonymously();
+      } catch (e) {
+        debugPrint('[AuthService] Info anonymous login: $e');
+      }
+    }
+
+    return GoogleAuthStatus.signedInDemo;
   }
 
   /// Login Manual via Email & Password
@@ -128,14 +155,14 @@ class AuthService {
     }
 
     // Simulasi jika Supabase credentials belum diisi
-    userNameNotifier.value = email.split('@').first;
+    final prefix = email.trim().split('@').first;
+    final formattedName = prefix.isNotEmpty ? prefix[0].toUpperCase() + prefix.substring(1) : 'Pengguna';
+    userNameNotifier.value = formattedName;
     userEmailNotifier.value = email.trim();
     return true;
   }
 
   /// Registrasi Manual via Email & Password
-  /// Mengembalikan true jika session langsung aktif (bisa langsung masuk),
-  /// atau false jika Supabase membutuhkan konfirmasi email terlebih dahulu.
   static Future<bool> signUpWithEmail({
     required String name,
     required String email,
@@ -160,13 +187,12 @@ class AuthService {
       }
     }
 
-    // Simulasi jika Supabase credentials belum diisi
     userNameNotifier.value = name.trim();
     userEmailNotifier.value = email.trim();
     return true;
   }
 
-  /// Logout Akun
+  /// Logout Akun dan Reset Sesi
   static Future<void> signOut() async {
     final client = SupabaseConfig.client;
     if (client != null) {
@@ -177,9 +203,12 @@ class AuthService {
       }
     }
 
-    // Reset nama kembali ke default tamu
-    userNameNotifier.value = 'Shandy';
-    userEmailNotifier.value = 'shandy@carein.app';
+    // Reset riwayat dan status penyimpanan akun sebelumnya
+    AnalysisService.resetSession();
+
+    // Reset info pengguna kembali ke Tamu
+    userNameNotifier.value = 'Pengguna';
+    userEmailNotifier.value = '';
     userAvatarNotifier.value = null;
   }
 }

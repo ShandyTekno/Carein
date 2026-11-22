@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import '../models/dummy_models.dart';
 import '../theme/app_theme.dart';
@@ -11,8 +12,16 @@ class MetricTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = metric.color;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+    final percentage = (metric.value * 100).toInt();
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: AppColors.bg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border, width: 1),
+      ),
       child: Column(
         children: [
           Row(
@@ -21,30 +30,66 @@ class MetricTile extends StatelessWidget {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(12),
+                  color: color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(metric.icon, size: 20, color: color),
+                child: Icon(metric.icon, size: 18, color: color),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(metric.label,
-                    style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500)),
+                child: Text(
+                  metric.label,
+                  style: GoogleFonts.nunito(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.navy,
+                  ),
+                ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.14),
+                  color: color.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: Text(metric.level,
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: color)),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 5,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: color,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      metric.level,
+                      style: GoogleFonts.nunito(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: color,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '$percentage%',
+                style: GoogleFonts.nunito(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.navy,
+                ),
               ),
             ],
           ),
           const SizedBox(height: 10),
           TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: metric.value),
+            tween: Tween(begin: 0, end: metric.value.clamp(0.0, 1.0)),
             duration: const Duration(milliseconds: 900),
             curve: Curves.easeOutCubic,
             builder: (context, v, _) => ClipRRect(
@@ -52,7 +97,7 @@ class MetricTile extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: v,
                 minHeight: 7,
-                backgroundColor: AppColors.lightBlue,
+                backgroundColor: AppColors.border,
                 valueColor: AlwaysStoppedAnimation(color),
               ),
             ),

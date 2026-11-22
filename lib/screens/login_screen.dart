@@ -1,5 +1,10 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../core/supabase_config.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/aiskin_logo.dart';
@@ -21,9 +26,23 @@ class _LoginScreenState extends State<LoginScreen> {
   final _password = TextEditingController();
   bool _isLoadingEmail = false;
   bool _isLoadingGoogle = false;
+  StreamSubscription<AuthState>? _authSub;
+
+  @override
+  void initState() {
+    super.initState();
+    // Dengarkan callback deep-link Google OAuth dari Supabase
+    _authSub = SupabaseConfig.client?.auth.onAuthStateChange.listen((data) {
+      if (data.event == AuthChangeEvent.signedIn && data.session != null) {
+        AuthService.syncUserFromSupabase();
+        if (mounted) _goToHome();
+      }
+    });
+  }
 
   @override
   void dispose() {
+    _authSub?.cancel();
     _email.dispose();
     _password.dispose();
     super.dispose();
@@ -40,13 +59,24 @@ class _LoginScreenState extends State<LoginScreen> {
     final email = _email.text.trim();
     final password = _password.text;
 
+    // ── Validasi Sisi Input Form (Client-Side) ─────────────────────────────
     if (email.isEmpty || password.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Silakan masukkan email dan password.')),
-      );
+      _showSnack('Silakan masukkan email dan kata sandi Anda.');
       return;
     }
 
+    final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+    if (!emailRegex.hasMatch(email)) {
+      _showSnack('Format email tidak valid (contoh: nama@email.com).');
+      return;
+    }
+
+    if (password.length < 6) {
+      _showSnack('Kata sandi minimal 6 karakter.');
+      return;
+    }
+
+    // ── Validasi Sisi Server (Supabase Auth) ────────────────────────────────
     setState(() => _isLoadingEmail = true);
     try {
       await AuthService.signInWithEmail(email: email, password: password);
@@ -54,16 +84,22 @@ class _LoginScreenState extends State<LoginScreen> {
       _goToHome();
     } catch (e) {
       if (!mounted) return;
-      String message = 'Gagal login: $e';
+      String message = 'Gagal masuk: $e';
       final text = e.toString().toLowerCase();
+
       if (text.contains('email not confirmed')) {
-        message = 'Email belum diverifikasi. Silakan periksa inbox email Anda, atau nonaktifkan "Confirm email" di Supabase Dashboard.';
-      } else if (text.contains('invalid login credentials') || text.contains('invalid_credentials')) {
-        message = 'Email atau password salah. Silakan periksa kembali.';
+        message =
+            'Email belum diverifikasi. Silakan periksa kotak masuk/spam email Anda, atau matikan "Confirm email" di Supabase Dashboard.';
+      } else if (text.contains('invalid login credentials') ||
+          text.contains('invalid_credentials')) {
+        message = 'Email atau kata sandi salah. Silakan periksa kembali.';
+      } else if (text.contains('user not found')) {
+        message = 'Akun dengan email ini belum terdaftar. Silakan buat akun baru.';
+      } else if (text.contains('network') || text.contains('failed host lookup')) {
+        message = 'Gagal terhubung ke server Supabase. Periksa koneksi internet Anda.';
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
+
+      _showSnack(message);
     } finally {
       if (mounted) setState(() => _isLoadingEmail = false);
     }
@@ -72,93 +108,166 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _loginGoogle() async {
     setState(() => _isLoadingGoogle = true);
     try {
-      await AuthService.signInWithGoogle();
+      final status = await AuthService.signInWithGoogle();
       if (!mounted) return;
-      _goToHome();
+      if (status == GoogleAuthStatus.signedInDemo) {
+        _goToHome();
+      } else {
+        _showSnack('Pilih akun Gmail Anda di browser untuk masuk...');
+      }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal masuk dengan Google: $e')),
-      );
+      _showSnack('Gagal masuk dengan Google: $e');
     } finally {
       if (mounted) setState(() => _isLoadingGoogle = false);
     }
   }
 
+  void _showSnack(String msg) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg, style: GoogleFonts.nunito()),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final textPrimary = AppTheme.textPrimary(context);
+    final textSecondary = AppTheme.textSecondary(context);
+
     return Scaffold(
+      backgroundColor: AppTheme.bgColor(context),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Center(child: AiskinLogo(size: 84)),
-                const SizedBox(height: 28),
-                const Text(
-                  'Welcome Back',
-                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Analyze your skin condition with AI',
-                  style: TextStyle(fontSize: 14.5, color: AppColors.grey),
-                ),
-                const SizedBox(height: 28),
-                GoogleSignInButton(
-                  label: 'Continue with Google',
-                  isLoading: _isLoadingGoogle,
-                  onPressed: _loginGoogle,
-                ),
-                const SizedBox(height: 22),
-                _buildOrDivider(),
-                const SizedBox(height: 22),
-                AppTextField(
-                  controller: _email,
-                  label: 'Email',
-                  icon: Icons.mail_outline_rounded,
-                  keyboardType: TextInputType.emailAddress,
-                ),
-                const SizedBox(height: 14),
-                AppTextField(
-                  controller: _password,
-                  label: 'Password',
-                  icon: Icons.lock_outline_rounded,
-                  isPassword: true,
-                ),
-                const SizedBox(height: 24),
-                AppButton(
-                  label: _isLoadingEmail ? 'Signing in...' : 'Login',
-                  onPressed: _isLoadingEmail ? null : _loginEmail,
-                ),
-                const SizedBox(height: 20),
-                Center(
-                  child: Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      const Text(
-                        "Don't have an account? ",
-                        style: TextStyle(color: AppColors.grey, fontSize: 13.5),
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(height: 8),
+                  // Logo in crisp elevated badge
+                  Center(
+                    child: Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        boxShadow: AppTheme.elevatedShadow,
                       ),
-                      GestureDetector(
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => const RegisterScreen()),
+                      child: const AiskinLogo(size: 76, showGlow: false),
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+
+                  // Title section
+                  Text(
+                    'Selamat Datang! 🌿',
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.nunito(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w900,
+                      color: textPrimary,
+                      letterSpacing: -0.4,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Masuk untuk memantau kesehatan kulitmu',
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.nunito(
+                      fontSize: 14,
+                      color: textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+
+                  // Clean elevated form card for sharp contrast
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: AppTheme.adaptiveCard(context, radius: 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Google Sign In
+                        GoogleSignInButton(
+                          label: 'Lanjutkan dengan Google',
+                          isLoading: _isLoadingGoogle,
+                          onPressed: _loginGoogle,
                         ),
-                        child: const Text(
-                          'Register',
-                          style: TextStyle(
-                            color: AppColors.blue,
-                            fontWeight: FontWeight.w600,
+                        const SizedBox(height: 18),
+
+                        _buildOrDivider(),
+                        const SizedBox(height: 18),
+
+                        // Email field
+                        AppTextField(
+                          controller: _email,
+                          label: 'Alamat Email',
+                          icon: Icons.mail_outline_rounded,
+                          keyboardType: TextInputType.emailAddress,
+                        ),
+                        const SizedBox(height: 12),
+
+                        // Password field
+                        AppTextField(
+                          controller: _password,
+                          label: 'Kata Sandi',
+                          icon: Icons.lock_outline_rounded,
+                          isPassword: true,
+                        ),
+                        const SizedBox(height: 20),
+
+                        // Login button
+                        AppButton(
+                          label: 'Masuk',
+                          isLoading: _isLoadingEmail,
+                          useGradient: true,
+                          onPressed: _loginEmail,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+
+                  // Register link
+                  Center(
+                    child: Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          'Belum punya akun? ',
+                          style: GoogleFonts.nunito(
+                            color: textSecondary,
                             fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                      ),
-                    ],
+                        GestureDetector(
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const RegisterScreen(),
+                            ),
+                          ),
+                          child: Text(
+                            'Daftar Sekarang',
+                            style: GoogleFonts.nunito(
+                              color: Theme.of(context).colorScheme.primary,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -167,21 +276,21 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _buildOrDivider() {
-    return const Row(
+    return Row(
       children: [
-        Expanded(child: Divider(color: AppColors.border, thickness: 1)),
+        const Expanded(child: Divider(color: AppColors.border, thickness: 1)),
         Padding(
-          padding: EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Text(
-            'OR',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppColors.grey,
+            'atau',
+            style: GoogleFonts.nunito(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: AppColors.lightGrey,
             ),
           ),
         ),
-        Expanded(child: Divider(color: AppColors.border, thickness: 1)),
+        const Expanded(child: Divider(color: AppColors.border, thickness: 1)),
       ],
     );
   }

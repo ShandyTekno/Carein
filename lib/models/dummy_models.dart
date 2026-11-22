@@ -34,6 +34,7 @@ class AnalysisResult {
     required this.skinType,
     required this.metrics,
     required this.insight,
+    this.imageUrl,
   });
 
   final String date;
@@ -41,6 +42,7 @@ class AnalysisResult {
   final String skinType;
   final List<SkinMetric> metrics;
   final String insight;
+  final String? imageUrl;
 
   String get rating => score >= 80 ? 'Great' : (score >= 70 ? 'Good' : 'Fair');
 }
@@ -88,11 +90,12 @@ class DummyData {
     score: 78,
     skinType: 'Combination',
     metrics: [
-      SkinMetric(label: 'Acne', level: 'Moderate', value: 0.65, icon: Icons.bubble_chart_rounded),
-      SkinMetric(label: 'Oiliness', level: 'High', value: 0.80, icon: Icons.water_drop_outlined),
-      SkinMetric(label: 'Dryness', level: 'Low', value: 0.20, icon: Icons.air_rounded),
-      SkinMetric(label: 'Spots', level: 'Moderate', value: 0.50, icon: Icons.blur_on_rounded),
-      SkinMetric(label: 'Texture', level: 'Moderate', value: 0.48, icon: Icons.grain_rounded),
+      SkinMetric(label: 'Acne (Jerawat)', level: 'Moderate', value: 0.65, icon: Icons.bubble_chart_rounded),
+      SkinMetric(label: 'Oiliness (Minyak)', level: 'High', value: 0.80, icon: Icons.water_drop_outlined),
+      SkinMetric(label: 'Dullness (Kusam)', level: 'Low', value: 0.20, icon: Icons.wb_sunny_outlined),
+      SkinMetric(label: 'Dark Spots (Flek Hitam)', level: 'Moderate', value: 0.50, icon: Icons.blur_on_rounded),
+      SkinMetric(label: 'Redness (Kemerahan)', level: 'Moderate', value: 0.42, icon: Icons.favorite_rounded),
+      SkinMetric(label: 'Texture Roughness (Tekstur)', level: 'Moderate', value: 0.48, icon: Icons.grain_rounded),
     ],
     insight:
         'Your skin appears combination with higher oiliness around the T-zone and moderate acne. '
@@ -106,11 +109,12 @@ class DummyData {
       score: 74,
       skinType: 'Combination',
       metrics: [
-        SkinMetric(label: 'Acne', level: 'Moderate', value: 0.62, icon: Icons.bubble_chart_rounded),
-        SkinMetric(label: 'Oiliness', level: 'High', value: 0.82, icon: Icons.water_drop_outlined),
-        SkinMetric(label: 'Dryness', level: 'Low', value: 0.20, icon: Icons.air_rounded),
-        SkinMetric(label: 'Spots', level: 'Moderate', value: 0.55, icon: Icons.blur_on_rounded),
-        SkinMetric(label: 'Texture', level: 'Moderate', value: 0.54, icon: Icons.grain_rounded),
+        SkinMetric(label: 'Acne (Jerawat)', level: 'Moderate', value: 0.62, icon: Icons.bubble_chart_rounded),
+        SkinMetric(label: 'Oiliness (Minyak)', level: 'High', value: 0.82, icon: Icons.water_drop_outlined),
+        SkinMetric(label: 'Dullness (Kusam)', level: 'Low', value: 0.20, icon: Icons.wb_sunny_outlined),
+        SkinMetric(label: 'Dark Spots (Flek Hitam)', level: 'Moderate', value: 0.55, icon: Icons.blur_on_rounded),
+        SkinMetric(label: 'Redness (Kemerahan)', level: 'Moderate', value: 0.45, icon: Icons.favorite_rounded),
+        SkinMetric(label: 'Texture Roughness (Tekstur)', level: 'Moderate', value: 0.54, icon: Icons.grain_rounded),
       ],
       insight:
           'Your skin shows combination traits with noticeable oiliness around the T-zone and moderate acne.',
@@ -120,11 +124,12 @@ class DummyData {
       score: 70,
       skinType: 'Oily',
       metrics: [
-        SkinMetric(label: 'Acne', level: 'High', value: 0.72, icon: Icons.bubble_chart_rounded),
-        SkinMetric(label: 'Oiliness', level: 'High', value: 0.88, icon: Icons.water_drop_outlined),
-        SkinMetric(label: 'Dryness', level: 'Low', value: 0.15, icon: Icons.air_rounded),
-        SkinMetric(label: 'Spots', level: 'Moderate', value: 0.60, icon: Icons.blur_on_rounded),
-        SkinMetric(label: 'Texture', level: 'Moderate', value: 0.58, icon: Icons.grain_rounded),
+        SkinMetric(label: 'Acne (Jerawat)', level: 'High', value: 0.72, icon: Icons.bubble_chart_rounded),
+        SkinMetric(label: 'Oiliness (Minyak)', level: 'High', value: 0.88, icon: Icons.water_drop_outlined),
+        SkinMetric(label: 'Dullness (Kusam)', level: 'Low', value: 0.15, icon: Icons.wb_sunny_outlined),
+        SkinMetric(label: 'Dark Spots (Flek Hitam)', level: 'Moderate', value: 0.60, icon: Icons.blur_on_rounded),
+        SkinMetric(label: 'Redness (Kemerahan)', level: 'High', value: 0.68, icon: Icons.favorite_rounded),
+        SkinMetric(label: 'Texture Roughness (Tekstur)', level: 'Moderate', value: 0.58, icon: Icons.grain_rounded),
       ],
       insight:
           'Your skin appears oily with active breakouts. Oil control and gentle exfoliation are a good place to start.',

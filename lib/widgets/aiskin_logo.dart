@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_theme.dart';
-
 class AiskinLogo extends StatelessWidget {
-  const AiskinLogo({super.key, this.size = 88});
+  const AiskinLogo({
+    super.key,
+    this.size = 88,
+    this.showGlow = true,
+  });
 
   final double size;
+  final bool showGlow;
 
   @override
   Widget build(BuildContext context) {
@@ -13,26 +16,49 @@ class AiskinLogo extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        gradient: AppTheme.brandGradient,
-        borderRadius: BorderRadius.circular(size * 0.3),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.purple.withValues(alpha: 0.30),
-            blurRadius: size * 0.35,
-            offset: Offset(0, size * 0.12),
-          ),
-        ],
+        shape: BoxShape.circle,
+        boxShadow: showGlow
+            ? [
+                BoxShadow(
+                  color: const Color(0xFFF472B6).withValues(alpha: 0.35),
+                  blurRadius: size * 0.32,
+                  offset: Offset(0, size * 0.10),
+                ),
+                BoxShadow(
+                  color: const Color(0xFFFFA5A5).withValues(alpha: 0.25),
+                  blurRadius: size * 0.18,
+                  offset: Offset(0, size * 0.04),
+                ),
+              ]
+            : null,
       ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Icon(Icons.face_retouching_natural, color: Colors.white, size: size * 0.52),
-          Positioned(
-            top: size * 0.16,
-            right: size * 0.16,
-            child: Icon(Icons.auto_awesome, color: Colors.white, size: size * 0.2),
-          ),
-        ],
+      child: ClipOval(
+        child: Image.asset(
+          'assets/carein_logo.png',
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) {
+            // Fallback elegan jika gambar belum ter-render
+            return Container(
+              width: size,
+              height: size,
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFFFFAAA6), Color(0xFFF472B6)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.face_retouching_natural_rounded,
+                color: Colors.white,
+                size: size * 0.52,
+              ),
+            );
+          },
+        ),
       ),
     );
   }

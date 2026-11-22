@@ -33,6 +33,7 @@ class ProductDetailScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Detail Produk'),
+        centerTitle: true,
         actions: [
           IconButton(
             icon: const Icon(Icons.share_outlined),
@@ -54,23 +55,25 @@ class ProductDetailScreen extends StatelessWidget {
                   _productImageHeader(),
                   const SizedBox(height: 20),
                   _brandAndCategoryRow(),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   Text(
                     product.name,
                     style: const TextStyle(
                       fontSize: 22,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.navy,
                       height: 1.25,
+                      letterSpacing: -0.4,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   Row(
                     children: [
                       Text(
                         product.price,
                         style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
                           color: AppColors.blue,
                         ),
                       ),
@@ -80,12 +83,13 @@ class ProductDetailScreen extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: AppColors.lightBlue,
                           borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.softBlue),
                         ),
                         child: Text(
                           product.size,
                           style: const TextStyle(
                             fontSize: 12,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
                             color: AppColors.blue,
                           ),
                         ),
@@ -94,22 +98,25 @@ class ProductDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 20),
                   _aiRecommendationCard(),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 18),
                   _infoSection(
                     title: 'Kandungan Utama',
                     icon: Icons.science_outlined,
+                    iconColor: const Color(0xFF06B6D4),
                     content: product.ingredient,
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
                   _infoSection(
                     title: 'Deskripsi Produk',
                     icon: Icons.description_outlined,
+                    iconColor: AppColors.blue,
                     content: product.description,
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
                   _infoSection(
                     title: 'Cara Penggunaan',
                     icon: Icons.checklist_rounded,
+                    iconColor: AppColors.purple,
                     content: product.howToUse,
                   ),
                 ],
@@ -125,7 +132,7 @@ class ProductDetailScreen extends StatelessWidget {
   Widget _productImageHeader() {
     return Container(
       width: double.infinity,
-      height: 250,
+      height: 260,
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(28),
@@ -148,8 +155,8 @@ class ProductDetailScreen extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
-            product.tint.withValues(alpha: 0.18),
-            product.tint.withValues(alpha: 0.05),
+            product.tint.withValues(alpha: 0.15),
+            product.tint.withValues(alpha: 0.04),
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -164,12 +171,17 @@ class ProductDetailScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.8),
+                color: Colors.white.withValues(alpha: 0.9),
                 borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.border),
               ),
               child: Text(
-                'Gambar: ${product.imageAsset?.split('/').last ?? 'placeholder'}',
-                style: const TextStyle(fontSize: 11, color: AppColors.grey),
+                product.imageAsset?.split('/').last ?? 'Carein Product',
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  color: AppColors.grey,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],
@@ -182,16 +194,17 @@ class ProductDetailScreen extends StatelessWidget {
     return Row(
       children: [
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
           decoration: BoxDecoration(
             color: AppColors.lightBlue,
             borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.softBlue),
           ),
           child: Text(
             product.category,
             style: const TextStyle(
               fontSize: 12,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
               color: AppColors.blue,
             ),
           ),
@@ -200,9 +213,9 @@ class ProductDetailScreen extends StatelessWidget {
         Text(
           product.brand.toUpperCase(),
           style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: AppColors.grey,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w800,
+            color: AppColors.lightGrey,
             letterSpacing: 0.8,
           ),
         ),
@@ -213,20 +226,27 @@ class ProductDetailScreen extends StatelessWidget {
   Widget _aiRecommendationCard() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppColors.softPurple,
-        borderRadius: BorderRadius.circular(20),
+        color: AppColors.lightPurple,
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(color: AppColors.purple.withValues(alpha: 0.2)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.auto_awesome, size: 18, color: AppColors.purple),
-              SizedBox(width: 8),
-              Text(
+              Container(
+                padding: const EdgeInsets.all(5),
+                decoration: BoxDecoration(
+                  color: AppColors.purple.withValues(alpha: 0.15),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.auto_awesome, size: 16, color: AppColors.purple),
+              ),
+              const SizedBox(width: 10),
+              const Text(
                 'Mengapa Direkomendasikan AI?',
                 style: TextStyle(
                   fontSize: 14.5,
@@ -236,13 +256,14 @@ class ProductDetailScreen extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Text(
             product.reason,
             style: const TextStyle(
               fontSize: 13.5,
               color: AppColors.navy,
               height: 1.45,
+              fontWeight: FontWeight.w400,
             ),
           ),
         ],
@@ -253,32 +274,46 @@ class ProductDetailScreen extends StatelessWidget {
   Widget _infoSection({
     required String title,
     required IconData icon,
+    required Color iconColor,
     required String content,
   }) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: AppTheme.card(radius: 20),
+      padding: const EdgeInsets.all(18),
+      decoration: AppTheme.card(radius: 22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, size: 18, color: AppColors.blue),
-              const SizedBox(width: 8),
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: iconColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, size: 18, color: iconColor),
+              ),
+              const SizedBox(width: 10),
               Text(
                 title,
-                style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.navy,
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Text(
             content,
             style: const TextStyle(
               fontSize: 13.5,
               color: AppColors.grey,
               height: 1.5,
+              fontWeight: FontWeight.w400,
             ),
           ),
         ],
@@ -288,21 +323,55 @@ class ProductDetailScreen extends StatelessWidget {
 
   Widget _bottomShopBar(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
       decoration: BoxDecoration(
         color: Colors.white,
+        border: const Border(
+          top: BorderSide(color: AppColors.border, width: 1),
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
+            color: const Color(0xFF0F172A).withValues(alpha: 0.06),
             blurRadius: 16,
             offset: const Offset(0, -4),
           ),
         ],
       ),
-      child: AppButton(
-        label: 'Beli di Toko Online',
-        icon: Icons.shopping_bag_outlined,
-        onPressed: () => _openShop(context),
+      child: Row(
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Harga Produk',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: AppColors.grey,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              Text(
+                product.price,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.blue,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(width: 20),
+          Expanded(
+            child: AppButton(
+              label: 'Beli di Toko Online',
+              icon: Icons.shopping_bag_outlined,
+              useGradient: true,
+              height: 50,
+              onPressed: () => _openShop(context),
+            ),
+          ),
+        ],
       ),
     );
   }

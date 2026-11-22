@@ -4,292 +4,128 @@ import '../models/dummy_models.dart';
 import '../theme/app_theme.dart';
 
 /// Service pintar untuk mengkurasi rekomendasi produk skincare
-/// secara dinamis berdasarkan hasil analisis wajah AI pengguna.
+/// yang dipersonalisasi secara spesifik berdasarkan KONDISI UTAMA KULIT
+/// (Berminyak, Jerawat, Kering/Dehidrasi, Kusam/Flek, atau Normal/Prima).
 class RecommendationService {
   RecommendationService._();
 
-  /// Hasil rekomendasi yang dipisahkan antara Pagi dan Malam
-  static RoutineRecommendation getPersonalizedRoutine(AnalysisResult result) {
-    // 1. Ekstrak metrik
+  /// Mendeteksi kategori profil kulit yang paling dominan dari hasil analisis
+  static String resolveDominantProfile(AnalysisResult result) {
     double getMetric(String name) {
       try {
+        final query = name.toLowerCase();
         final m = result.metrics.firstWhere(
-          (m) => m.label.toLowerCase() == name.toLowerCase(),
+          (m) {
+            final l = m.label.toLowerCase();
+            return l == query || l.contains(query);
+          },
         );
-        return m.value * 100; // konversi ke 0-100
+        return m.value * 100;
       } catch (_) {
         return 0.0;
       }
     }
 
-    final acne = getMetric('Acne');
-    final oiliness = getMetric('Oiliness');
-    final dryness = getMetric('Dryness');
-    final spots = getMetric('Spots');
-    final skinType = result.skinType.toLowerCase();
+    final score = result.score;
+    final acne = getMetric('acne');
+    final oiliness = getMetric('oil');
+    final dullness = getMetric('dull');
+    final spots = getMetric('spot') > 0 ? getMetric('spot') : getMetric('flek');
+    final redness =
+        getMetric('red') > 0 ? getMetric('red') : getMetric('kemerahan');
+    final dryness = getMetric('dry') > 0
+        ? getMetric('dry')
+        : (result.skinType.toLowerCase().contains('dry') ? 55.0 : 0.0);
 
-    // 2. Tentukan fokus utama masalah
-    String primaryFocus;
-    String focusDescription;
+    // Kumpulkan skor tiap kategori
+    final Map<String, double> problemScores = {
+      'acne': acne + (redness * 0.35),
+      'oily': oiliness +
+          (result.skinType.toLowerCase().contains('oil') ? 25.0 : 0.0),
+      'dry': dryness +
+          (result.skinType.toLowerCase().contains('dry') ? 30.0 : 0.0),
+      'spots': spots + (dullness * 0.5),
+    };
 
-    if (acne >= 35) {
-      primaryFocus = 'Jerawat & Pori Tersumbat';
-      focusDescription =
-          'Fokus: Meredakan inflamasi jerawat (${acne.toInt()}%), membersihkan pori, dan memperkuat skin barrier tanpa iritasi.';
-    } else if (skinType.contains('dry') || dryness >= 40) {
-      primaryFocus = 'Hidrasi Kulit Kering';
-      focusDescription =
-          'Fokus: Memulihkan kelembapan mendalam (${dryness.toInt()}%), mencegah kulit bersisik, dan menutrisi lapisan pelindung kulit.';
-    } else if (skinType.contains('oily') || oiliness >= 60) {
-      primaryFocus = 'Kontrol Sebum & Kilap';
-      focusDescription =
-          'Fokus: Mengurangi produksi minyak berlebih (${oiliness.toInt()}%), merapatkan pori, dan pelembap oil-free.';
-    } else if (spots >= 40) {
-      primaryFocus = 'Menyamarkan Bintik & Bekas Jerawat';
-      focusDescription =
-          'Fokus: Mencerahkan noda hiperpigmentasi (${spots.toInt()}%) dan perlindungan sinar UV maksimal.';
-    } else {
-      primaryFocus = 'Perawatan Keseimbangan Kulit';
-      focusDescription =
-          'Fokus: Menjaga skin barrier sehat dan hidrasi seimbang untuk tipe kulit ${result.skinType}.';
+    String highestCategory = 'normal';
+    double maxScore = 0.0;
+
+    problemScores.forEach((key, val) {
+      if (val > maxScore) {
+        maxScore = val;
+        highestCategory = key;
+      }
+    });
+
+    if (score >= 80 && maxScore < 30) {
+      return 'normal';
+    }
+    return highestCategory;
+  }
+
+  /// Menghasilkan rutinitas skincare (Pagi & Malam) yang langsung disesuaikan
+  /// dengan parameter kondisi wajah dominan pengguna, atau profil pilihan manual [overrideProfile].
+  static RoutineRecommendation getPersonalizedRoutine(
+    AnalysisResult result, {
+    String? overrideProfile,
+  }) {
+    double getMetric(String name) {
+      try {
+        final query = name.toLowerCase();
+        final m = result.metrics.firstWhere(
+          (m) {
+            final l = m.label.toLowerCase();
+            return l == query || l.contains(query);
+          },
+        );
+        return m.value * 100;
+      } catch (_) {
+        return 0.0;
+      }
     }
 
-    // 3. Kurasi produk spesifik
+    final score = result.score;
+    final acne = getMetric('acne');
+    final oiliness = getMetric('oil');
+    final dullness = getMetric('dull');
+    final spots = getMetric('spot') > 0 ? getMetric('spot') : getMetric('flek');
+    final redness =
+        getMetric('red') > 0 ? getMetric('red') : getMetric('kemerahan');
+    final dryness = getMetric('dry') > 0
+        ? getMetric('dry')
+        : (result.skinType.toLowerCase().contains('dry') ? 55.0 : 0.0);
+    final texture = getMetric('texture');
+    final skinType = result.skinType;
+
+    // Tentukan profil dominan (otomatis AI atau pilihan user)
+    final dominantProfile =
+        overrideProfile ?? resolveDominantProfile(result);
+
+    String primaryFocus;
+    String focusDescription;
+    String tierTitle;
+    String tierBadge;
+    Color tierColor;
+    String tierExplanation;
     List<Product> morningProducts;
     List<Product> nightProducts;
 
-    if (acne >= 35) {
-      // ── RUTINITAS KHUSUS JERAWAT ──────────────────────────────────────────
-      morningProducts = [
-        Product(
-          name: 'Blemish Control Cleanser',
-          brand: 'CeraVe',
-          category: 'Cleanser',
-          ingredient: 'Salicylic Acid 2%, Niacinamide, Hectorite Clay',
-          description:
-              'Pembersih gel busa yang diformulasikan khusus untuk mengatasi jerawat dan komedo tanpa merusak pelindung kulit alami.',
-          reason:
-              'Dipilih khusus untuk jerawat aktif (${acne.toInt()}%) guna membersihkan minyak penyumbat pori di pagi hari.',
-          icon: Icons.bubble_chart_rounded,
-          tint: AppColors.blue,
-          price: 'Rp 195.000',
-          size: '236 ml',
-          howToUse:
-              'Basahi wajah, usap pembersih dengan gerakan memutar lembut selama 45 detik, lalu bilas hingga bersih dengan air suam kuku.',
-          shopUrl: 'https://s.shopee.co.id/gQTEFWScZ',
-          imageAsset: 'assets/products/cerave_cleanser.png',
-        ),
-        Product(
-          name: '5X Ceramide Barrier Repair Moisture Gel',
-          brand: 'Skintific',
-          category: 'Moisturizer',
-          ingredient: '5X Ceramide, Hyaluronic Acid, Centella Asiatica',
-          description:
-              'Gel pelembap ringan oil-free yang menenangkan kemerahan jerawat dan mengunci hidrasi tanpa menyumbat pori-pori.',
-          reason:
-              'Tekstur gel bebas minyak sangat aman untuk kulit berjerawat dan mempercepat pemulihan skin barrier.',
-          icon: Icons.water_drop_rounded,
-          tint: AppColors.purple,
-          price: 'Rp 139.000',
-          size: '30 g',
-          howToUse:
-              'Oleskan merata ke seluruh wajah setelah cuci muka, tepuk-tepuk hingga meresap sempurna.',
-          shopUrl: 'https://s.shopee.co.id/9KiRYTEbjL',
-          imageAsset: 'assets/products/skintific_moisturizer.png',
-        ),
-        Product(
-          name: 'UV Moisture Gel SPF 50+ PA++++',
-          brand: 'Skin Aqua',
-          category: 'Sunscreen',
-          ingredient: 'Hyaluronic Acid, Collagen, Vitamin C',
-          description:
-              'Sunscreen berbasis air yang ringan, non-comedogenic, dan tidak meninggalkan rasa lengket atau white cast.',
-          reason:
-              'Melindungi kulit berjerawat dari sinar UV agar inflamasi tidak memburuk dan tidak timbul noda hitam PIH.',
-          icon: Icons.wb_sunny_rounded,
-          tint: AppColors.warning,
-          price: 'Rp 65.000',
-          size: '40 g',
-          howToUse:
-              'Gunakan sebanyak 2 ruas jari sebagai langkah terakhir di pagi hari 15 menit sebelum beraktivitas di luar.',
-          shopUrl: 'https://s.shopee.co.id/9pei9EzZ7c',
-          imageAsset: 'assets/products/skin_aqua_sunscreen.png',
-        ),
-      ];
+    // ═════════════════════════════════════════════════════════════════════════
+    // PROFIL 1: KULIT BERMINYAK (Oily Skin / Sebum T-Zone & Pori-Pori)
+    // ═════════════════════════════════════════════════════════════════════════
+    if (dominantProfile == 'oily') {
+      tierTitle = 'Perawatan Khusus Kulit Berminyak (Sebum Control)';
+      tierBadge = 'Profil: Kulit Berminyak • Skor $score/100';
+      tierColor = AppColors.warning;
+      tierExplanation =
+          'Hasil analisis mendeteksi kadar minyak aktif (${oiliness.toInt()}%) pada wajah. '
+          'Fokus perawatan adalah membersihkan minyak di pori tanpa memicu rasa kesat berlebih, '
+          'menggunakan pelembap ringan berbahan dasar air (oil-free), serta sunscreen watery matte yang tidak memicu kilap.';
 
-      nightProducts = [
-        Product(
-          name: 'Salicylic Acid 2% Masque Cleanser',
-          brand: 'The Ordinary',
-          category: 'Cleanser',
-          ingredient: 'Salicylic Acid 2%, Charcoal, Amazonian Clay',
-          description:
-              'Pembersih eksfoliasi mendalam untuk membersihkan pori tersumbat, kotoran harian, dan menghaluskan permukaan kulit.',
-          reason:
-              'Eksfoliasi malam yang efektif melarutkan sebum di dalam pori agar jerawat cepat kering.',
-          icon: Icons.cleaning_services_rounded,
-          tint: AppColors.blue,
-          price: 'Rp 195.000',
-          size: '100 ml',
-          howToUse:
-              'Gunakan di malam hari pada wajah bersih. Ratakan tipis, diamkan maksimal 10 menit lalu bilas bersih.',
-          shopUrl: 'https://s.shopee.co.id/BUCdWKVjg',
-          imageAsset: 'assets/products/ordinary_cleanser.png',
-        ),
-        Product(
-          name: 'Niacinamide 10% + Zinc 1%',
-          brand: 'The Ordinary',
-          category: 'Serum',
-          ingredient: 'Niacinamide 10%, Zinc PCA 1%',
-          description:
-              'Serum aktif untuk menenangkan jerawat meradang, memudarkan bekas kemerahan, dan mengontrol produksi minyak berlebih.',
-          reason:
-              'Zinc PCA aktif menekan bakteri jerawat sementara Niacinamide memudarkan bekas jerawat.',
-          icon: Icons.science_rounded,
-          tint: AppColors.purple,
-          price: 'Rp 145.000',
-          size: '30 ml',
-          howToUse:
-              'Teteskan 2-3 tetes ke telapak tangan, tepuk perlahan ke area wajah berjerawat sebelum krim pelembap.',
-          shopUrl: 'https://s.shopee.co.id/6L4pytwVi8',
-          imageAsset: 'assets/products/ordinary_serum.png',
-        ),
-        Product(
-          name: 'Centella Blemish Calming Cream',
-          brand: 'COSRX',
-          category: 'Night Treatment',
-          ingredient: 'Centella Asiatica Water, Tea Tree Oil, Zinc Oxide',
-          description:
-              'Krim totol malam hari yang diformulasikan khusus untuk meredakan kemerahan dan mempercepat kempesnya jerawat aktif.',
-          reason:
-              'Bekerja semalaman meredakan jerawat yang sedang meradang tanpa membuat kulit di sekitarnya kering.',
-          icon: Icons.nightlight_rounded,
-          tint: AppColors.success,
-          price: 'Rp 175.000',
-          size: '30 ml',
-          howToUse:
-              'Totolkan secukupnya pada bintik-bintik jerawat aktif setelah pelembap malam sebelum tidur.',
-          shopUrl: 'https://s.shopee.co.id/60Rza8sXxi',
-          imageAsset: 'assets/products/skintific_moisturizer.png',
-        ),
-      ];
-    } else if (skinType.contains('dry') || dryness >= 40) {
-      // ── RUTINITAS KHUSUS KULIT KERING / DEHIDRASI ─────────────────────────
-      morningProducts = [
-        Product(
-          name: 'Hydrating Facial Cleanser',
-          brand: 'CeraVe',
-          category: 'Cleanser',
-          ingredient: 'Ceramides 1, 3, 6-II, Hyaluronic Acid',
-          description:
-              'Pembersih non-foaming berbentuk lotion yang membersihkan secara lembut tanpa menghilangkan kelembapan alami kulit kering.',
-          reason:
-              'Cocok untuk kulit kering (${dryness.toInt()}%) karena menjaga hidrasi sejak langkah pertama mencuci muka.',
-          icon: Icons.water_drop_outlined,
-          tint: AppColors.blue,
-          price: 'Rp 180.000',
-          size: '236 ml',
-          howToUse:
-              'Usapkan pada wajah basah, pijat perlahan tanpa digosok kencang, bilas dengan air bersuhu ruangan.',
-          shopUrl: 'https://s.shopee.co.id/gQTEFWScZ',
-          imageAsset: 'assets/products/cerave_cleanser.png',
-        ),
-        Product(
-          name: 'Advanced Snail 96 Mucin Power Essence',
-          brand: 'COSRX',
-          category: 'Essence',
-          ingredient: 'Snail Secretion Filtrate 96%, Sodium Hyaluronate',
-          description:
-              'Esens kaya nutrisi yang melembapkan secara intensif, memperbaiki tekstur kering, dan mengembalikan kekenyalan kulit.',
-          reason:
-              'Memberikan kelembapan ekstra ke lapisan dalam kulit kering yang dehidrasi.',
-          icon: Icons.auto_awesome,
-          tint: AppColors.purple,
-          price: 'Rp 190.000',
-          size: '100 ml',
-          howToUse:
-              'Tuangkan 1-2 pump ke telapak tangan, aplikasikan ke seluruh wajah dengan gerakan menepuk lembut.',
-          shopUrl: 'https://s.shopee.co.id/60Rza8sXxi',
-          imageAsset: 'assets/products/cosrx_moisturizer.png',
-        ),
-        Product(
-          name: 'UV Moisture Milk SPF 50+ PA++++',
-          brand: 'Skin Aqua',
-          category: 'Sunscreen',
-          ingredient: 'Hyaluronic Acid, Collagen, Vitamin B5',
-          description:
-              'Sunscreen bertekstur susu yang sangat melembapkan, menutrisi kulit kering, dan melindungi dari sinar UV seharian.',
-          reason:
-              'Menjaga kelembapan kulit kering di bawah sinar matahari tanpa rasa kering atau tertarik.',
-          icon: Icons.wb_sunny_rounded,
-          tint: AppColors.warning,
-          price: 'Rp 70.000',
-          size: '40 g',
-          howToUse:
-              'Kocok sebelum digunakan. Oleskan merata pada wajah dan leher 15 menit sebelum keluar ruangan.',
-          shopUrl: 'https://s.shopee.co.id/9pei9EzZ7c',
-          imageAsset: 'assets/products/skin_aqua_sunscreen.png',
-        ),
-      ];
+      primaryFocus = 'Kontrol Minyak Berlebih (Sebum) & Pembersihan Pori';
+      focusDescription =
+          'Fokus: Meregulasi kelebihan minyak (${oiliness.toInt()}%), membersihkan kotoran pori (${texture.toInt()}%), dan menjaga wajah bebas kilap seharian.';
 
-      nightProducts = [
-        Product(
-          name: 'Gokujyun Ultimate Moisturizing Face Wash',
-          brand: 'Hada Labo',
-          category: 'Cleanser',
-          ingredient: '3 Types of Hyaluronic Acid, No Fragrance, No Alcohol',
-          description:
-              'Sabun pembersih dengan pH seimbang yang membersihkan kotoran sekaligus mengunci kelembapan alami kulit kering.',
-          reason:
-              'Membersihkan wajah malam hari tanpa rasa kesat atau kering tertarik.',
-          icon: Icons.bubble_chart_rounded,
-          tint: AppColors.blue,
-          price: 'Rp 55.000',
-          size: '100 g',
-          howToUse:
-              'Keluarkan 2 cm pada telapak tangan, busakan dengan air lalu pijat lembut ke wajah. Bilas hingga bersih.',
-          shopUrl: 'https://s.shopee.co.id/BUCdWKVjg',
-          imageAsset: 'assets/products/cerave_cleanser.png',
-        ),
-        Product(
-          name: 'Hyaluronic Acid 2% + B5 Hydration Serum',
-          brand: 'The Ordinary',
-          category: 'Serum',
-          ingredient: 'Hyaluronic Acid Multi-Molecular, Vitamin B5',
-          description:
-              'Serum hidrasi bertingkat yang menyerap ke berbagai kedalaman kulit untuk mengisi kembali cadangan air kulit.',
-          reason:
-              'Mengatasi kekeringan kulit (${dryness.toInt()}%) saat tidur agar kulit bangun dalam keadaan kenyal.',
-          icon: Icons.science_rounded,
-          tint: AppColors.purple,
-          price: 'Rp 150.000',
-          size: '30 ml',
-          howToUse:
-              'Oleskan beberapa tetes ke wajah sebelum krim pelembap malam hari.',
-          shopUrl: 'https://s.shopee.co.id/6L4pytwVi8',
-          imageAsset: 'assets/products/ordinary_serum.png',
-        ),
-        Product(
-          name: 'Ceramide Ato Concentrate Cream',
-          brand: 'Illiyoon',
-          category: 'Night Cream',
-          ingredient: 'Ceramide Skin Complex™, Panax Ginseng Root Extract',
-          description:
-              'Krim pelembap intensif dengan kapsul ceramide mikro yang memperkuat pelindung kulit kering dan menahan hidrasi hingga 72 jam.',
-          reason:
-              'Krim kaya lipid esensial untuk memulihkan skin barrier kulit kering secara mendalam.',
-          icon: Icons.nightlight_rounded,
-          tint: AppColors.success,
-          price: 'Rp 195.000',
-          size: '150 ml',
-          howToUse:
-              'Aplikasikan secukupnya sebagai langkah penutup rutinitas malam. Pijat lembut hingga kapsul ceramide meresap.',
-          shopUrl: 'https://s.shopee.co.id/9KiRYTEbjL',
-          imageAsset: 'assets/products/skintific_moisturizer.png',
-        ),
-      ];
-    } else if (skinType.contains('oily') || oiliness >= 60) {
-      // ── RUTINITAS KHUSUS KULIT BERMINYAK ──────────────────────────────────
       morningProducts = [
         Product(
           name: 'Oily Skin Cleanser',
@@ -297,33 +133,33 @@ class RecommendationService {
           category: 'Cleanser',
           ingredient: 'Niacinamide, Panthenol, Glycerin',
           description:
-              'Pembersih wajah berbusa lembut yang terbukti secara klinis mampu mengurangi minyak berlebih tanpa membuat kulit kering.',
+              'Pembersih wajah berbusa lembut yang terbukti klinis efektif mengangkat sebum dan kotoran pori tanpa mengeringkan area pipi.',
           reason:
-              'Mengontrol produksi sebum pagi hari pada kulit berminyak (${oiliness.toInt()}%).',
+              'Membersihkan minyak berlebih di pagi hari pada kulit berminyak (skor $score) agar wajah bebas kilap seharian.',
           icon: Icons.bubble_chart_rounded,
           tint: AppColors.blue,
           price: 'Rp 145.000',
           size: '125 ml',
           howToUse:
-              'Pijat lembut ke kulit yang basah selama 30 detik lalu bilas hingga bersih.',
-          shopUrl: 'https://s.shopee.co.id/gQTEFWScZ',
-          imageAsset: 'assets/products/cerave_cleanser.png',
+              'Pijat lembut ke kulit yang basah selama 30 detik lalu bilas hingga bersih dengan air sejuk.',
+          shopUrl: 'https://s.shopee.co.id/2Vt7eVOMZr',
+          imageAsset: 'assets/products/cetaphil_gentle_cleanser.png',
         ),
         Product(
           name: 'Oil-Free Ultra-Moisturizing Lotion',
           brand: 'COSRX',
           category: 'Moisturizer',
-          ingredient: 'Birch Sap 70%, Tea Tree Oil',
+          ingredient: 'Betula Platyphylla Japonica Juice (Birch Sap) 70%',
           description:
-              'Lotion pelembap bebas minyak yang sangat cepat menyerap, memberikan hidrasi segar tanpa meninggalkan rasa lengket atau kilap.',
+              'Lotion pelembap bebas minyak (oil-free) dengan 70% getah pohon birch yang menyerap cepat tanpa rasa lengket di kulit berminyak.',
           reason:
-              'Menghidrasi kulit berminyak tanpa memicu produksi minyak tambahan di siang hari.',
+              'Menghidrasi kulit tanpa menambah produksi sebum, menjaga kelembapan sehat seharian.',
           icon: Icons.water_drop_rounded,
           tint: AppColors.purple,
           price: 'Rp 210.000',
           size: '100 ml',
           howToUse:
-              'Oleskan merata ke seluruh wajah setelah membersihkan muka di pagi hari.',
+              'Oleskan merata ke seluruh wajah setelah cuci muka sebagai pelembap pagi dan siang hari.',
           shopUrl: 'https://s.shopee.co.id/60Rza8sXxi',
           imageAsset: 'assets/products/cosrx_moisturizer.png',
         ),
@@ -333,17 +169,17 @@ class RecommendationService {
           category: 'Sunscreen',
           ingredient: 'Hyaluronic Acid, Royal Jelly Extract',
           description:
-              'Tabir surya bertekstur watery essence yang sangat ringan, tidak berminyak, dan memberikan hasil akhir matte lembut.',
+              'Tabir surya tekstur watery essence yang sangat ringan, tidak lengket, dan memberikan hasil akhir matte segar tanpa white cast.',
           reason:
-              'Menjaga kulit berminyak bebas kilap seharian sambil memberikan perlindungan UV optimal.',
+              'Melindungi kulit berminyak dari paparan UV tanpa menyumbat pori-pori atau memicu komedo baru.',
           icon: Icons.wb_sunny_rounded,
           tint: AppColors.warning,
           price: 'Rp 115.000',
           size: '50 g',
           howToUse:
-              'Oleskan merata ke wajah dan leher 15 menit sebelum keluar ruangan.',
-          shopUrl: 'https://s.shopee.co.id/9pei9EzZ7c',
-          imageAsset: 'assets/products/skin_aqua_sunscreen.png',
+              'Oleskan merata pada wajah dan leher 15 menit sebelum keluar ruangan.',
+          shopUrl: 'https://s.shopee.co.id/2qVy39VuUo',
+          imageAsset: 'assets/products/biore_uv_aqua_rich.png',
         ),
       ];
 
@@ -352,17 +188,17 @@ class RecommendationService {
           name: 'Salicylic Acid 2% Masque Cleanser',
           brand: 'The Ordinary',
           category: 'Cleanser',
-          ingredient: 'Salicylic Acid 2%, Charcoal Powder',
+          ingredient: 'Salicylic Acid 2%, Charcoal, Amazonian Clays',
           description:
-              'Pembersih masker eksfoliasi yang menyerap minyak berlebih dan membersihkan pori secara tuntas setelah beraktivitas.',
+              'Pembersih eksfoliasi mingguan dengan Charcoal dan Salicylic Acid untuk membersihkan pori tersumbat dan menghaluskan tekstur kulit.',
           reason:
-              'Membersihkan residu minyak dan polusi yang menumpuk di pori seharian.',
+              'BHA 2% melarutkan penumpukan sebum dan sel kulit mati di dalam pori agar tidak berkembang menjadi komedo.',
           icon: Icons.cleaning_services_rounded,
           tint: AppColors.blue,
           price: 'Rp 195.000',
           size: '100 ml',
           howToUse:
-              'Gunakan malam hari pada wajah bersih dan kering, bilas setelah 10 menit.',
+              'Gunakan 2-3 kali seminggu pada wajah bersih dan kering, diamkan 10 menit lalu bilas bersih.',
           shopUrl: 'https://s.shopee.co.id/BUCdWKVjg',
           imageAsset: 'assets/products/ordinary_cleanser.png',
         ),
@@ -374,86 +210,477 @@ class RecommendationService {
           description:
               'Serum pengontrol sebum terpopuler untuk meregulasi produksi minyak dan merapatkan tampilan pori-pori besar.',
           reason:
-              'Kombinasi terbaik untuk mengurangi produksi minyak wajah (${oiliness.toInt()}%) saat tidur.',
+              'Kombinasi Niacinamide dan Zinc PCA menstabilkan kelenjar minyak malam hari untuk skor kulit $score.',
           icon: Icons.science_rounded,
           tint: AppColors.purple,
           price: 'Rp 145.000',
           size: '30 ml',
           howToUse:
-              'Teteskan 2 tetes ke area T-zone dan pipi, ratakan sebelum pelembap.',
+              'Teteskan 2-3 tetes ke area T-zone dan pipi sebelum pelembap malam.',
           shopUrl: 'https://s.shopee.co.id/6L4pytwVi8',
           imageAsset: 'assets/products/ordinary_serum.png',
         ),
         Product(
-          name: '5X Ceramide Barrier Moisture Gel',
+          name: '5X Ceramide Barrier Repair Moisture Gel',
           brand: 'Skintific',
           category: 'Moisturizer',
-          ingredient: '5X Ceramide, Hyaluronic Acid, Centella',
+          ingredient: '5X Ceramide, Hyaluronic Acid, Centella Asiatica',
           description:
-              'Gel pelembap oil-free yang memperkuat barrier kulit tanpa memicu minyak berlebih saat bangun tidur.',
+              'Gel pelembap malam bertekstur seringan air yang cepat meresap dan mengunci kelembapan tanpa membebani kelenjar minyak.',
           reason:
-              'Pelembap malam bebas minyak yang menyerap dalam hitungan detik.',
+              'Menjaga pelindung skin barrier tetap sehat agar kulit tidak memproduksi minyak kompensasi.',
           icon: Icons.nightlight_rounded,
           tint: AppColors.success,
           price: 'Rp 139.000',
           size: '30 g',
           howToUse:
-              'Oleskan tipis merata ke seluruh wajah sebagai langkah terakhir sebelum tidur.',
+              'Oleskan tipis merata ke seluruh wajah dan leher sebagai penutup malam hari.',
           shopUrl: 'https://s.shopee.co.id/9KiRYTEbjL',
           imageAsset: 'assets/products/skintific_moisturizer.png',
         ),
       ];
-    } else {
-      // ── RUTINITAS KULIT NORMAL / KOMBINASI ────────────────────────────────
+    }
+    // ═════════════════════════════════════════════════════════════════════════
+    // PROFIL 2: KULIT BERJERAWAT (Acne-Prone / Jerawat Aktif & Inflamasi)
+    // ═════════════════════════════════════════════════════════════════════════
+    else if (dominantProfile == 'acne') {
+      tierTitle = 'Perawatan Khusus Jerawat & Inflamasi (Acne Care)';
+      tierBadge = 'Profil: Kulit Berjerawat • Skor $score/100';
+      tierColor = AppColors.danger;
+      tierExplanation =
+          'Hasil analisis mendeteksi inflamasi jerawat (${acne.toInt()}%) dan kemerahan (${redness.toInt()}%). '
+          'Fokus utama adalah meredakan radang menggunakan bahan penenang (Heartleaf & Centella), '
+          'membersihkan pori dengan BHA ramah jerawat, dan melindungi kulit dengan sunscreen non-comedogenic.';
+
+      primaryFocus = 'Penenang Jerawat Aktif & Pemulihan Barrier';
+      focusDescription =
+          'Fokus: Meredakan inflamasi jerawat (${acne.toInt()}%), menenangkan kemerahan (${redness.toInt()}%), dan memperkuat skin barrier tanpa iritasi.';
+
       morningProducts = [
         Product(
-          name: 'Gentle Foaming Cleanser',
+          name: 'Blemish Control Cleanser',
           brand: 'CeraVe',
           category: 'Cleanser',
-          ingredient: 'Ceramides, Niacinamide, Hyaluronic Acid',
+          ingredient:
+              'Salicylic Acid 2%, Niacinamide, Hectorite Clay, Ceramides',
           description:
-              'Pembersih wajah berbusa lembut yang efektif membersihkan kotoran dan sebum berlebih tanpa merusak skin barrier alami kulit.',
+              'Pembersih gel berbusa lembut yang diformulasikan khusus untuk merawat jerawat aktif tanpa mengikis lapisan pelindung kulit alami.',
           reason:
-              'Membersihkan sebum area T-zone tanpa membuat area pipi kering.',
+              'Dipilih khusus untuk jerawat aktif (${acne.toInt()}%) guna membersihkan sebum pori di pagi hari tanpa iritasi.',
           icon: Icons.bubble_chart_rounded,
           tint: AppColors.blue,
-          price: 'Rp 165.000',
+          price: 'Rp 195.000',
           size: '236 ml',
           howToUse:
-              'Busakan lembut lalu usap ke seluruh wajah secara melingkar selama 30-60 detik. Bilas hingga bersih.',
+              'Basahi wajah, usapkan pembersih secara melingkar selama 30-45 detik, lalu bilas dengan air suam-suam kuku.',
           shopUrl: 'https://s.shopee.co.id/gQTEFWScZ',
           imageAsset: 'assets/products/cerave_cleanser.png',
         ),
         Product(
-          name: 'Oil-Free Ultra-Moisturizing Lotion',
-          brand: 'COSRX',
-          category: 'Moisturizer',
-          ingredient: 'Birch Sap 70%',
+          name: 'Heartleaf 77% Soothing Toner',
+          brand: 'Anua',
+          category: 'Toner',
+          ingredient:
+              'Houttuynia Cordata Extract (Heartleaf) 77%, Centella Asiatica',
           description:
-              'Pelembap bertekstur gel-lotion sangat ringan yang cepat meresap dan menjaga keseimbangan kadar air tanpa rasa lengket.',
+              'Toner penenang nomor 1 untuk meredakan kemerahan, inflamasi jerawat meradang, dan menyejukkan kulit yang sedang iritasi sensitif.',
           reason:
-              'Menghidrasi kulit kombinasi secara seimbang tanpa menyumbat pori-pori.',
-          icon: Icons.water_drop_rounded,
-          tint: AppColors.purple,
+              'Kandungan Heartleaf 77% efektif menurunkan panas dan peradangan jerawat merah pada skor kulit $score.',
+          icon: Icons.spa_rounded,
+          tint: AppColors.success,
           price: 'Rp 210.000',
-          size: '100 ml',
+          size: '250 ml',
           howToUse:
-              'Aplikasikan pelembap secukupnya ke seluruh area wajah dan leher secara merata hingga meresap.',
-          shopUrl: 'https://s.shopee.co.id/60Rza8sXxi',
-          imageAsset: 'assets/products/cosrx_moisturizer.png',
+              'Tuang pada telapak tangan, tepuk perlahan ke area wajah yang berjerawat dan kemerahan.',
+          shopUrl: 'https://s.shopee.co.id/80E4CRuXXS',
+          imageAsset: 'assets/products/anua_heartleaf_toner.png',
         ),
         Product(
-          name: 'Daily UV Shield SPF 50+ PA++++',
-          brand: 'Skin Aqua',
+          name: 'Triple Care Sunscreen SPF 40 PA+++',
+          brand: 'Facetology',
           category: 'Sunscreen',
-          ingredient: 'Zinc Oxide, Hyaluronic Acid, Collagen',
+          ingredient:
+              'Centella Asiatica, Mugwort, Tranexamic Acid, Niacinamide',
           description:
-              'Tabir surya harian berspektrum luas dengan hasil akhir matte lembut, non-comedogenic, dan tidak meninggalkan white cast.',
+              'Tabir surya hybrid ringan yang diformulasikan ramah kulit berjerawat dan sensitif tanpa memicu komedo baru atau rasa lengket.',
           reason:
-              'Melindungi kulit dari paparan sinar UV untuk mencegah hiperpigmentasi dan menjaga elastisitas.',
+              'Formula non-comedogenic melindungi jerawat dari penggelapan noda bekas akibat paparan sinar UV matahari.',
           icon: Icons.wb_sunny_rounded,
           tint: AppColors.warning,
-          price: 'Rp 65.000',
+          price: 'Rp 89.000',
+          size: '40 ml',
+          howToUse:
+              'Gunakan sebanyak 2 ruas jari secara merata di wajah setelah toner meresap.',
+          shopUrl: 'https://s.shopee.co.id/20wr3wD9k2',
+          imageAsset: 'assets/products/facetology_sunscreen.png',
+        ),
+      ];
+
+      nightProducts = [
+        Product(
+          name: 'Low pH Gentle Jelly Cleanser',
+          brand: 'Somethinc',
+          category: 'Cleanser',
+          ingredient: 'Japanese Mugwort, Tea Tree, Centella, Peppermint',
+          description:
+              'Pembersih wajah vegan bertekstur jelly dengan pH seimbang 5.5 yang membersihkan residu polusi malam tanpa merusak barrier.',
+          reason:
+              'Pembersih malam yang sangat lembut untuk mencegah iritasi gesekan pada jerawat yang sedang meradang.',
+          icon: Icons.cleaning_services_rounded,
+          tint: AppColors.blue,
+          price: 'Rp 99.000',
+          size: '100 ml',
+          howToUse:
+              'Basahi wajah, pijat jelly pembersih dengan gerakan melingkar lembut, lalu bilas hingga bersih.',
+          shopUrl: 'https://s.shopee.co.id/7V3o95dEvr',
+          imageAsset: 'assets/products/somethinc_cleanser.png',
+        ),
+        Product(
+          name: 'Niacinamide 10% + Zinc 1% Oil Control Serum',
+          brand: 'The Ordinary',
+          category: 'Serum',
+          ingredient: 'Niacinamide 10%, Zinc PCA 1%',
+          description:
+              'Serum aktif untuk menenangkan jerawat, memudarkan bekas kemerahan, dan meregulasi aktivitas bakteri penyebab jerawat.',
+          reason:
+              'Zinc PCA secara aktif menekan perkembangbiakan bakteri jerawat semalaman pada skor $score.',
+          icon: Icons.science_rounded,
+          tint: AppColors.purple,
+          price: 'Rp 145.000',
+          size: '30 ml',
+          howToUse:
+              'Teteskan 2 tetes ke area berjerawat dan ratakan dengan jari yang bersih.',
+          shopUrl: 'https://s.shopee.co.id/6L4pytwVi8',
+          imageAsset: 'assets/products/ordinary_serum.png',
+        ),
+        Product(
+          name: '5X Ceramide Barrier Repair Moisture Gel',
+          brand: 'Skintific',
+          category: 'Moisturizer',
+          ingredient: '5X Ceramide, Hyaluronic Acid, Centella Asiatica',
+          description:
+              'Gel pelembap malam dengan 5 jenis ceramide yang mereparasi lapisan pelindung kulit rusak dan mengunci kelembapan.',
+          reason:
+              'Mempercepat pemulihan jaringan kulit berjerawat saat tidur dan mencegah bekas jerawat bopeng.',
+          icon: Icons.nightlight_rounded,
+          tint: AppColors.success,
+          price: 'Rp 139.000',
+          size: '30 g',
+          howToUse:
+              'Oleskan tipis merata ke seluruh wajah dan leher sebagai langkah penutup rutinitas malam hari.',
+          shopUrl: 'https://s.shopee.co.id/9KiRYTEbjL',
+          imageAsset: 'assets/products/skintific_moisturizer.png',
+        ),
+      ];
+    }
+    // ═════════════════════════════════════════════════════════════════════════
+    // PROFIL 3: KULIT KERING & DEHIDRASI (Dry / Flaky / Dehydrated Skin)
+    // ═════════════════════════════════════════════════════════════════════════
+    else if (dominantProfile == 'dry') {
+      tierTitle = 'Perawatan Khusus Kulit Kering (Deep Hydration)';
+      tierBadge = 'Profil: Kulit Kering • Skor $score/100';
+      tierColor = AppColors.blue;
+      tierExplanation =
+          'Hasil analisis mendeteksi kadar dehidrasi kulit (${dryness.toInt()}%) yang membutuhkan pasokan air intensif. '
+          'Hindari pembersih yang menghasilkan busa kesat, gunakan toner bertekstur kental pekat, '
+          'dan kunci hidrasi semalaman dengan pelembap kaya Ceramide oklusif.';
+
+      primaryFocus = 'Hidrasi Mendalam & Pemulihan Skin Barrier';
+      focusDescription =
+          'Fokus: Mengembalikan cadangan air lapisan kulit (${dryness.toInt()}%), mengatasi kulit bersisik, dan mengunci kelembapan hingga 72 jam.';
+
+      morningProducts = [
+        Product(
+          name: 'Gokujyun Ultimate Moisturizing Face Wash',
+          brand: 'Hada Labo',
+          category: 'Cleanser',
+          ingredient: '3 Jenis Hyaluronic Acid, Bebas Pewangi & Alkohol',
+          description:
+              'Pembersih wajah dengan pH seimbang dan busa lembut yang membersihkan tanpa sedikitpun rasa kesat atau kulit tertarik.',
+          reason:
+              'Menjaga kelembapan murni kulit kering sejak langkah pertama di pagi hari tanpa mengikis sebum esensial.',
+          icon: Icons.water_drop_outlined,
+          tint: AppColors.blue,
+          price: 'Rp 55.000',
+          size: '100 g',
+          howToUse:
+              'Busakan di telapak tangan, pijat lembut ke wajah lalu bilas dengan air bersuhu ruangan.',
+          shopUrl: 'https://s.shopee.co.id/70LX0qfujU',
+          imageAsset: 'assets/products/hada_labo_cleanser.png',
+        ),
+        Product(
+          name: 'Essence Toner Deep Hydration',
+          brand: 'Pyunkang Yul',
+          category: 'Toner',
+          ingredient:
+              'Astragalus Membranaceus Root Extract 91.3%, Isoflavonoids',
+          description:
+              'Toner bertekstur kental tanpa air biasa yang menyerap cepat untuk mengisi kelembapan mendalam pada kulit kering kusam.',
+          reason:
+              'Memberikan hidrasi instan dan meredakan rasa perih pada kulit dehidrasi dengan skor $score.',
+          icon: Icons.opacity_rounded,
+          tint: AppColors.purple,
+          price: 'Rp 145.000',
+          size: '200 ml',
+          howToUse:
+              'Tuang 3 tetes ke telapak tangan, tepuk-tepuk perlahan ke seluruh wajah hingga meresap sempurna.',
+          shopUrl: 'https://s.shopee.co.id/5VWjEFvKjg',
+          imageAsset: 'assets/products/pyunkang_yul_essence.png',
+        ),
+        Product(
+          name: 'UV Moisture Milk SPF 50+ PA++++',
+          brand: 'Skin Aqua',
+          category: 'Sunscreen',
+          ingredient: 'Hyaluronic Acid, Hydrolyzed Collagen, Vitamin B5',
+          description:
+              'Tabir surya harian bertekstur susu yang sangat melembapkan, menahan dehidrasi seharian di bawah sinar matahari.',
+          reason:
+              'Perlindungan UV dengan ekstra pelembap ganda untuk mencegah kulit kering semakin mengelupas.',
+          icon: Icons.wb_sunny_rounded,
+          tint: AppColors.warning,
+          price: 'Rp 70.000',
+          size: '40 g',
+          howToUse:
+              'Gunakan sebanyak 2 ruas jari sebagai penutup rutinitas pagi sebelum terpapar sinar matahari.',
+          shopUrl: 'https://s.shopee.co.id/9pei9EzZ7c',
+          imageAsset: 'assets/products/skin_aqua_sunscreen.png',
+        ),
+      ];
+
+      nightProducts = [
+        Product(
+          name: 'Hydrating Facial Cleanser',
+          brand: 'CeraVe',
+          category: 'Cleanser',
+          ingredient: 'Ceramides 1, 3, 6-II, Hyaluronic Acid',
+          description:
+              'Pembersih non-foaming berbentuk lotion yang membersihkan secara lembut tanpa mengikis kelembapan alami kulit kering.',
+          reason:
+              'Pembersih malam berbentuk lotion yang menjaga barrier kulit kering semalaman.',
+          icon: Icons.cleaning_services_rounded,
+          tint: AppColors.blue,
+          price: 'Rp 180.000',
+          size: '236 ml',
+          howToUse:
+              'Usapkan pada wajah basah, pijat perlahan lalu bilas dengan air bersuhu sejuk.',
+          shopUrl: 'https://s.shopee.co.id/gQTEFWScZ',
+          imageAsset: 'assets/products/cerave_cleanser.png',
+        ),
+        Product(
+          name: '5X Ceramide Barrier Repair Moisture Gel',
+          brand: 'Skintific',
+          category: 'Moisturizer',
+          ingredient: '5X Ceramide, Hyaluronic Acid, Centella Asiatica',
+          description:
+              'Gel pelembap hidrasi mendalam untuk memperbaiki skin barrier kering dan menenangkan rasa gatal kulit bersisik.',
+          reason:
+              'Mengisi cadangan ceramide kulit agar lapisan epidermis kembali kenyal dan tidak pecah-pecah.',
+          icon: Icons.spa_rounded,
+          tint: AppColors.purple,
+          price: 'Rp 139.000',
+          size: '30 g',
+          howToUse:
+              'Oleskan merata ke seluruh wajah setelah toner menyerap sempurna.',
+          shopUrl: 'https://s.shopee.co.id/9KiRYTEbjL',
+          imageAsset: 'assets/products/skintific_moisturizer.png',
+        ),
+        Product(
+          name: 'Ceramide Ato Concentrate Cream',
+          brand: 'Illiyoon',
+          category: 'Night Cream',
+          ingredient: 'Ceramide Skin Complex™, Panax Ginseng Root Extract',
+          description:
+              'Krim pelembap intensif dengan kapsul ceramide mikro yang memperkuat pelindung kulit kering dan menahan hidrasi 72 jam.',
+          reason:
+              'Krim pelindung utama untuk memulihkan skin barrier rusak dan menghentikan pengelupasan kulit semalaman.',
+          icon: Icons.nightlight_rounded,
+          tint: AppColors.success,
+          price: 'Rp 195.000',
+          size: '150 ml',
+          howToUse:
+              'Aplikasikan secukupnya sebagai penutup rutinitas malam. Pijat lembut hingga kapsul ceramide meresap.',
+          shopUrl: 'https://s.shopee.co.id/5VWjEIjXDb',
+          imageAsset: 'assets/products/illiyoon_ceramide_cream.png',
+        ),
+      ];
+    }
+    // ═════════════════════════════════════════════════════════════════════════
+    // PROFIL 4: KULIT KUSAM & FLEK HITAM (Dullness / Dark Spots / Bekas Jerawat)
+    // ═════════════════════════════════════════════════════════════════════════
+    else if (dominantProfile == 'spots') {
+      tierTitle = 'Perawatan Khusus Noda & Kulit Kusam (Dark Spot Care)';
+      tierBadge = 'Profil: Noda & Flek Hitam • Skor $score/100';
+      tierColor = AppColors.purple;
+      tierExplanation =
+          'Hasil analisis mendeteksi bintik hiperpigmentasi (${spots.toInt()}%) dan kompleksi kusam (${dullness.toInt()}%). '
+          'Kombinasi bahan aktif SymWhite 377 dan Niacinamide bekerja ganda memudarkan noda gelap serta meratakan warna kompleksi wajah.';
+
+      primaryFocus = 'Pencerah Noda & Perataan Warna Kulit';
+      focusDescription =
+          'Fokus: Menyamarkan bintik hitam hiperpigmentasi (${spots.toInt()}%), mencerahkan kulit kusam, dan meratakan kompleksi wajah.';
+
+      morningProducts = [
+        Product(
+          name: 'Low pH Gentle Jelly Cleanser',
+          brand: 'Somethinc',
+          category: 'Cleanser',
+          ingredient: 'Japanese Mugwort, Tea Tree, Centella, Peppermint',
+          description:
+              'Pembersih lembut dengan pH 5.5 yang membersihkan kotoran harian tanpa membuat kulit terasa kering atau terkelupas.',
+          reason:
+              'Menyiapkan kulit agar siap menyerap serum pencerah secara maksimal di pagi hari.',
+          icon: Icons.bubble_chart_rounded,
+          tint: AppColors.blue,
+          price: 'Rp 99.000',
+          size: '100 ml',
+          howToUse:
+              'Busakan di tangan, pijat lembut ke wajah selama 30 detik lalu bilas hingga bersih.',
+          shopUrl: 'https://s.shopee.co.id/7V3o95dEvr',
+          imageAsset: 'assets/products/somethinc_cleanser.png',
+        ),
+        Product(
+          name: 'SymWhite 377 Dark Spot Serum',
+          brand: 'Skintific',
+          category: 'Serum',
+          ingredient: 'SymWhite 377, Niacinamide, Tranexamic Acid',
+          description:
+              'Serum pencerah targeted konsentrasi tinggi untuk memudarkan flek hitam, bekas jerawat PIE/PIH, dan warna kulit tidak merata.',
+          reason:
+              'SymWhite 377 secara klinis 22x lebih kuat dari kojic acid dalam menghambat enzim melanin penyebab bintik hitam pada skor $score.',
+          icon: Icons.science_rounded,
+          tint: AppColors.purple,
+          price: 'Rp 149.000',
+          size: '20 ml',
+          howToUse:
+              'Teteskan 2-3 tetes ke seluruh wajah terutama pada area noda hitam, ratakan perlahan.',
+          shopUrl: 'https://s.shopee.co.id/20wr3lUtgR',
+          imageAsset: 'assets/products/skintific_symwhite_serum.png',
+        ),
+        Product(
+          name: 'Solar Smart UV Protector SPF 45',
+          brand: 'Carasun',
+          category: 'Sunscreen',
+          ingredient: 'Rice Extract, CityStem™, Non-comedogenic',
+          description:
+              'Tabir surya seringan awan yang melindungi kulit dari paparan sinar UV dan mencegah flek hitam bertambah gelap.',
+          reason:
+              'Melindungi kulit dari pembentukan melanin baru akibat paparan sinar matahari.',
+          icon: Icons.wb_sunny_rounded,
+          tint: AppColors.warning,
+          price: 'Rp 69.000',
+          size: '30 ml',
+          howToUse:
+              'Gunakan sebanyak 2 ruas jari sebagai penutup rutinitas pagi sebelum beraktivitas di luar ruangan.',
+          shopUrl: 'https://s.shopee.co.id/9Uyd5EwP2B',
+          imageAsset: 'assets/products/carasun_sunscreen.png',
+        ),
+      ];
+
+      nightProducts = [
+        Product(
+          name: 'Gokujyun Ultimate Moisturizing Face Wash',
+          brand: 'Hada Labo',
+          category: 'Cleanser',
+          ingredient: 'Hyaluronic Acid murni tanpa zat pewangi dan pewarna',
+          description:
+              'Pembersih wajah malam untuk mengangkat kotoran debu harian dengan lembut tanpa mengikis kelembapan kulit.',
+          reason:
+              'Menjaga hidrasi kulit agar regenerasi sel dan pencerahan noda malam hari berlangsung optimal.',
+          icon: Icons.cleaning_services_rounded,
+          tint: AppColors.blue,
+          price: 'Rp 55.000',
+          size: '100 g',
+          howToUse:
+              'Busakan di tangan dengan air, usapkan ke wajah melingkar lalu bilas bersih.',
+          shopUrl: 'https://s.shopee.co.id/BUCdWKVjg',
+          imageAsset: 'assets/products/hada_labo_cleanser.png',
+        ),
+        Product(
+          name: 'Niacinamide 10% + Zinc 1% Oil Control Serum',
+          brand: 'The Ordinary',
+          category: 'Serum',
+          ingredient: 'Niacinamide 10%, Zinc PCA 1%',
+          description:
+              'Serum pencerah dan penyeimbang kompleksi wajah untuk meratakan warna kulit tidak merata saat malam hari.',
+          reason:
+              'Niacinamide 10% mempercepat pudarnya bekas noda kehitaman pasca inflamasi.',
+          icon: Icons.science_rounded,
+          tint: AppColors.purple,
+          price: 'Rp 145.000',
+          size: '30 ml',
+          howToUse:
+              'Teteskan 2-3 tetes ke wajah sebelum mengoleskan krim pelembap malam.',
+          shopUrl: 'https://s.shopee.co.id/6L4pytwVi8',
+          imageAsset: 'assets/products/ordinary_serum.png',
+        ),
+        Product(
+          name: '5X Ceramide Barrier Repair Moisture Gel',
+          brand: 'Skintific',
+          category: 'Moisturizer',
+          ingredient: '5X Ceramide, Hyaluronic Acid, Centella Asiatica',
+          description:
+              'Gel pelembap malam untuk mengunci kelembapan dan mempercepat regenerasi sel kulit yang merata saat tidur.',
+          reason:
+              'Memastikan bahan aktif pencerah terserap maksimal dan menjaga keutuhan skin barrier.',
+          icon: Icons.nightlight_rounded,
+          tint: AppColors.success,
+          price: 'Rp 139.000',
+          size: '30 g',
+          howToUse:
+              'Oleskan merata ke seluruh wajah dan leher sebagai langkah penutup malam hari.',
+          shopUrl: 'https://s.shopee.co.id/9KiRYTEbjL',
+          imageAsset: 'assets/products/skintific_moisturizer.png',
+        ),
+      ];
+    }
+    // ═════════════════════════════════════════════════════════════════════════
+    // PROFIL 5: KULIT NORMAL / TERAWAT PRIMA (Minimalist Glow Maintenance)
+    // ═════════════════════════════════════════════════════════════════════════
+    else {
+      tierTitle = 'Rutinitas Minimalis & Glow Maintenance (Glow Mode)';
+      tierBadge = 'Profil: Kulit Prima & Sehat • Skor $score/100';
+      tierColor = AppColors.success;
+      tierExplanation =
+          'Selamat! Kondisi kulit Anda dalam kondisi sangat prima dan terawat ($score/100). '
+          'Pada kulit yang sudah sehat, prinsip terbaik adalah "Less is More"—'
+          'cukup 4 produk esensial berkualitas tinggi untuk mempertahankan skin barrier dan hidrasi alami, '
+          'tanpa membebani kulit dengan terlalu banyak bahan aktif keras.';
+
+      primaryFocus = 'Pemeliharaan Skin Barrier & Kilau Alami (Glass Skin)';
+      focusDescription =
+          'Fokus: Mempertahankan kelembapan optimal, antioksidan harian, dan perlindungan UV spektrum luas agar kulit tetap awet muda dan berseri.';
+
+      morningProducts = [
+        Product(
+          name: 'Gokujyun Ultimate Moisturizing Face Wash',
+          brand: 'Hada Labo',
+          category: 'Cleanser',
+          ingredient: '3 Jenis Hyaluronic Acid, Bebas Pewangi & Alkohol',
+          description:
+              'Pembersih wajah berbusa halus dengan pH seimbang yang membersihkan residu malam hari tanpa menghilangkan minyak alami esensial kulit.',
+          reason:
+              'Menjaga kelembapan murni kulit prima ($score/100) sejak langkah pertama di pagi hari tanpa rasa kesat.',
+          icon: Icons.bubble_chart_rounded,
+          tint: AppColors.blue,
+          price: 'Rp 55.000',
+          size: '100 g',
+          howToUse:
+              'Busakan secukupnya di telapak tangan, pijat perlahan ke seluruh wajah selama 30 detik lalu bilas hingga bersih.',
+          shopUrl: 'https://s.shopee.co.id/70LX0qfujU',
+          imageAsset: 'assets/products/hada_labo_cleanser.png',
+        ),
+        Product(
+          name: 'UV Moisture Milk SPF 50+ PA++++',
+          brand: 'Skin Aqua',
+          category: 'Sunscreen',
+          ingredient: 'Hyaluronic Acid, Hydrolyzed Collagen, Vitamin B5',
+          description:
+              'Tabir surya harian tekstur susu ringan berspektrum luas yang menjaga hidrasi kulit prima dari penuaan dini sinar UVA/UVB.',
+          reason:
+              'Perlindungan UV nomor 1 untuk menjaga elastisitas kulit sehat agar tidak timbul bintik matahari atau garis halus.',
+          icon: Icons.wb_sunny_rounded,
+          tint: AppColors.warning,
+          price: 'Rp 70.000',
           size: '40 g',
           howToUse:
               'Gunakan sebanyak 2 ruas jari sebagai langkah terakhir di pagi hari 15 menit sebelum terpapar sinar matahari.',
@@ -464,40 +691,22 @@ class RecommendationService {
 
       nightProducts = [
         Product(
-          name: 'Salicylic Acid 2% Masque Cleanser',
-          brand: 'The Ordinary',
-          category: 'Cleanser',
-          ingredient: 'Salicylic Acid, Charcoal, Amazonian Clays',
+          name: 'Advanced Snail 96 Mucin Power Essence',
+          brand: 'COSRX',
+          category: 'Essence',
+          ingredient: 'Snail Secretion Filtrate 96%, Sodium Hyaluronate',
           description:
-              'Pembersih dan eksfoliator lembut dengan kandungan asam salisilat untuk membersihkan pori-pori tersumbat dan menghaluskan tekstur kulit.',
+              'Esens hidrasi ringan dengan 96% filtrat lendir siput yang memelihara kekenyalan, memperbaiki elastisitas, dan memberikan kilau dewy alami.',
           reason:
-              'Mengangkat sel kulit mati harian dan menjaga pori-pori tetap bersih.',
-          icon: Icons.cleaning_services_rounded,
-          tint: AppColors.blue,
-          price: 'Rp 195.000',
+              'Memberikan nutrisi intensif untuk menjaga kilau glass skin kulit sehat tanpa membebani pori-pori.',
+          icon: Icons.auto_awesome,
+          tint: AppColors.purple,
+          price: 'Rp 190.000',
           size: '100 ml',
           howToUse:
-              'Oleskan tipis dan hindari area mata, diamkan tidak lebih dari 10 menit lalu bilas bersih dengan air hangat.',
-          shopUrl: 'https://s.shopee.co.id/BUCdWKVjg',
-          imageAsset: 'assets/products/ordinary_cleanser.png',
-        ),
-        Product(
-          name: 'Niacinamide 10% + Zinc 1% Serum',
-          brand: 'The Ordinary',
-          category: 'Serum',
-          ingredient: 'Niacinamide 10%, Zinc PCA 1%',
-          description:
-              'Serum berbasis air berkonsentrasi tinggi untuk mengontrol produksi sebum berlebih, merapatkan tampilan pori, dan menyamarkan noda.',
-          reason:
-              'Menyeimbangkan kadar air dan minyak serta menjaga tekstur kulit tetap halus.',
-          icon: Icons.science_rounded,
-          tint: AppColors.purple,
-          price: 'Rp 145.000',
-          size: '30 ml',
-          howToUse:
-              'Teteskan 2-3 tetes ke telapak tangan lalu tepuk-tepuk secara perlahan ke seluruh wajah sebelum pelembap malam.',
-          shopUrl: 'https://s.shopee.co.id/6L4pytwVi8',
-          imageAsset: 'assets/products/ordinary_serum.png',
+              'Tuangkan 1-2 pump ke telapak tangan, tepuk-tepuk lembut ke seluruh area wajah hingga meresap sempurna.',
+          shopUrl: 'https://s.shopee.co.id/6L5qDf7yPR',
+          imageAsset: 'assets/products/cosrx_snail_essence.png',
         ),
         Product(
           name: '5X Ceramide Barrier Repair Moisture Gel',
@@ -505,15 +714,15 @@ class RecommendationService {
           category: 'Moisturizer',
           ingredient: '5X Ceramide, Hyaluronic Acid, Centella Asiatica',
           description:
-              'Gel pelembap malam dengan formula 5 jenis ceramide untuk memperbaiki dan mengunci kelembapan skin barrier saat tidur.',
+              'Gel pelembap malam dengan formula 5 jenis ceramide untuk mengunci kelembapan dan memperkuat pertahanan alami kulit sepanjang malam.',
           reason:
-              'Mempercepat regenerasi sel kulit sepanjang malam.',
+              'Menjaga integritas skin barrier yang sudah sehat agar tetap kuat, lembap, dan segar saat bangun tidur.',
           icon: Icons.nightlight_rounded,
           tint: AppColors.success,
           price: 'Rp 139.000',
           size: '30 g',
           howToUse:
-              'Oleskan merata pada wajah dan leher sebagai langkah terakhir rutinitas malam.',
+              'Oleskan merata pada wajah dan leher sebagai langkah penutup rutinitas malam hari.',
           shopUrl: 'https://s.shopee.co.id/9KiRYTEbjL',
           imageAsset: 'assets/products/skintific_moisturizer.png',
         ),
@@ -521,16 +730,22 @@ class RecommendationService {
     }
 
     return RoutineRecommendation(
-      skinType: result.skinType,
-      score: result.score,
+      skinType: skinType,
+      score: score,
       primaryFocus: primaryFocus,
       focusDescription: focusDescription,
       morningProducts: morningProducts,
       nightProducts: nightProducts,
+      tierTitle: tierTitle,
+      tierBadge: tierBadge,
+      tierColor: tierColor,
+      tierExplanation: tierExplanation,
+      dominantProfile: dominantProfile,
     );
   }
 }
 
+/// Model hasil rekomendasi yang memuat metadata tiering dan daftar produk
 class RoutineRecommendation {
   const RoutineRecommendation({
     required this.skinType,
@@ -539,6 +754,11 @@ class RoutineRecommendation {
     required this.focusDescription,
     required this.morningProducts,
     required this.nightProducts,
+    required this.tierTitle,
+    required this.tierBadge,
+    required this.tierColor,
+    required this.tierExplanation,
+    required this.dominantProfile,
   });
 
   final String skinType;
@@ -547,4 +767,9 @@ class RoutineRecommendation {
   final String focusDescription;
   final List<Product> morningProducts;
   final List<Product> nightProducts;
+  final String tierTitle;
+  final String tierBadge;
+  final Color tierColor;
+  final String tierExplanation;
+  final String dominantProfile;
 }

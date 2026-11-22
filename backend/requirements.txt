@@ -1,6 +1,14 @@
-fastapi
-uvicorn
-python-multipart
-opencv-python-headless>=4.8,<5.0
-numpy
-Pillow
+fastapi>=0.104.1
+uvicorn>=0.24.0
+python-multipart>=0.0.6
+numpy>=1.26.2
+Pillow>=10.1.0
+opencv-python-headless>=4.8.0
+
+# ── Aktifkan YOLO (opsional) ──────────────────────────────────────────────────
+# Untuk mengaktifkan deteksi jerawat YOLOv8, install paket di bawah ini:
+# pip install ultralytics>=8.0.0
+# Lalu letakkan model terlatih di: backend/models/acne_yolov8n.pt
+# (Anda bisa melatih model sendiri atau menggunakan model pre-trained dari
+#  https://universe.roboflow.com/search?q=acne+yolov8)
+# ultralytics>=8.0.0
