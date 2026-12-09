@@ -1,4 +1,4 @@
-# AISKIN Backend — Cara Menjalankan
+# Carein Backend — Cara Menjalankan
 
 ## Instalasi (pertama kali)
 
@@ -35,7 +35,7 @@ Edit `lib/services/api_service.dart` → `ApiConfig._host`:
 
  API
 
-Backend REST API sederhana untuk aplikasi **AISKIN** menggunakan Python dan FastAPI.
+Backend REST API sederhana untuk aplikasi **Carein** menggunakan Python dan FastAPI.
 
 ---
 
@@ -99,14 +99,14 @@ FastAPI menyediakan dokumentasi interaktif otomatis yang dapat langsung diakses 
 ## 🔌 Daftar Endpoint
 
 ### 1. Root Endpoint (`GET /`)
-Memeriksa status aktif API AISKIN.
+Memeriksa status aktif API Carein.
 - **URL**: `http://127.0.0.1:8000/`
 - **Method**: `GET`
 - **Response**:
 ```json
 {
   "status": "success",
-  "message": "AISKIN API berjalan"
+  "message": "Carein API berjalan"
 }
 ```
 

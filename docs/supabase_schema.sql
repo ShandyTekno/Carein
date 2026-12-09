@@ -1,5 +1,5 @@
 -- ============================================================
--- CAREIN / AISKIN: SQL untuk tabel & storage di Supabase
+-- CAREIN: SQL untuk tabel & storage di Supabase
 -- Jalankan ini di Supabase Dashboard → SQL Editor
 -- ============================================================
 

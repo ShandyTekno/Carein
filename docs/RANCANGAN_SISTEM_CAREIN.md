@@ -1,10 +1,10 @@
-# 📘 DOKUMEN RANCANGAN ALUR SISTEM AISKIN
+# 📘 DOKUMEN RANCANGAN ALUR SISTEM Carein
 *(AI Skin Analysis & Skincare Recommendation)*
 
 ---
 
 ## 1. 📌 Ringkasan Eksekutif & Gambaran Aplikasi
-**AISKIN** adalah aplikasi mobile berbasis Flutter yang mengintegrasikan kecerdasan buatan (Artificial Intelligence) dan layanan Backend-as-a-Service (Supabase) untuk menganalisis kondisi kesehatan kulit wajah pengguna dari foto, serta memberikan rekomendasi produk dan rutinitas perawatan kulit (*skincare routine*) yang terpersonalisasi.
+**Carein** adalah aplikasi mobile berbasis Flutter yang mengintegrasikan kecerdasan buatan (Artificial Intelligence) dan layanan Backend-as-a-Service (Supabase) untuk menganalisis kondisi kesehatan kulit wajah pengguna dari foto, serta memberikan rekomendasi produk dan rutinitas perawatan kulit (*skincare routine*) yang terpersonalisasi.
 
 ---
 

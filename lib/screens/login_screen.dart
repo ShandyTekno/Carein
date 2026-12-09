@@ -7,7 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/supabase_config.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
-import '../widgets/aiskin_logo.dart';
+import '../widgets/carein_logo.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/google_sign_in_button.dart';
@@ -159,7 +159,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         shape: BoxShape.circle,
                         boxShadow: AppTheme.elevatedShadow,
                       ),
-                      child: const AiskinLogo(size: 76, showGlow: false),
+                      child: const CareinLogo(size: 76, showGlow: false),
                     ),
                   ),
                   const SizedBox(height: 22),

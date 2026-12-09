@@ -18,7 +18,7 @@ buf = io.BytesIO()
 img.save(buf, format='JPEG')
 img_data = buf.getvalue()
 
-boundary = '----AISKINBoundaryTest'
+boundary = '----CareinBoundaryTest'
 crlf = b'\r\n'
 parts = [
     b'--' + boundary.encode() + crlf,

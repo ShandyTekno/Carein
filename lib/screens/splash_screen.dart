@@ -4,7 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../core/supabase_config.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_controller.dart';
-import '../widgets/aiskin_logo.dart';
+import '../widgets/carein_logo.dart';
 import 'login_screen.dart';
 import 'main_shell.dart';
 
@@ -122,7 +122,7 @@ class _SplashScreenState extends State<SplashScreen>
                             ),
                           ],
                         ),
-                        child: const AiskinLogo(size: 96, showGlow: false),
+                        child: const CareinLogo(size: 96, showGlow: false),
                       ),
                     ),
                     const SizedBox(height: 26),

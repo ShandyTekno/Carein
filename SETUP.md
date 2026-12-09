@@ -1,4 +1,4 @@
-# AISKIN – Frontend prototype (Flutter)
+# Carein – Frontend prototype (Flutter)
 
 ## Cara pakai di project yang sudah ada
 1. Salin folder `lib/` ke project Flutter Anda (timpa `main.dart`, jangan hapus file lain).
@@ -13,7 +13,7 @@
 
 ## Project baru
 ```
-flutter create aiskin
+flutter create carein
 ```
 lalu salin `lib/`, `pubspec.yaml`, dan `test/` dari folder ini.
 

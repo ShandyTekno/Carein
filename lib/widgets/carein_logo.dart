@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-class AiskinLogo extends StatelessWidget {
-  const AiskinLogo({
+class CareinLogo extends StatelessWidget {
+  const CareinLogo({
     super.key,
     this.size = 88,
     this.showGlow = true,
@@ -39,7 +39,6 @@ class AiskinLogo extends StatelessWidget {
           height: size,
           fit: BoxFit.cover,
           errorBuilder: (context, error, stackTrace) {
-            // Fallback elegan jika gambar belum ter-render
             return Container(
               width: size,
               height: size,
@@ -63,6 +62,3 @@ class AiskinLogo extends StatelessWidget {
     );
   }
 }
-
-/// Alias nama baru CareinLogo
-typedef CareinLogo = AiskinLogo;

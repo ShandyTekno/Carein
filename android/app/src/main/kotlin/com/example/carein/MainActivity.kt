@@ -1,4 +1,4 @@
-package com.example.aiskin
+package com.example.carein
 
 import io.flutter.embedding.android.FlutterActivity
 
