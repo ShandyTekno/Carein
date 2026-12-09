@@ -49,8 +49,11 @@ class ProductDetailScreen extends StatelessWidget {
         child: Column(
           children: [
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 680),
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                 children: [
                   _productImageHeader(),
                   const SizedBox(height: 20),
@@ -120,6 +123,8 @@ class ProductDetailScreen extends StatelessWidget {
                     content: product.howToUse,
                   ),
                 ],
+              ),
+                ),
               ),
             ),
             _bottomShopBar(context),
@@ -337,41 +342,47 @@ class ProductDetailScreen extends StatelessWidget {
           ),
         ],
       ),
-      child: Row(
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
+      child: Center(
+        heightFactor: 1.0,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: Row(
             children: [
-              const Text(
-                'Harga Produk',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: AppColors.grey,
-                  fontWeight: FontWeight.w500,
-                ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Harga Produk',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.grey,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  Text(
+                    product.price,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.blue,
+                    ),
+                  ),
+                ],
               ),
-              Text(
-                product.price,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.blue,
+              const SizedBox(width: 20),
+              Expanded(
+                child: AppButton(
+                  label: 'Beli di Toko Online',
+                  icon: Icons.shopping_bag_outlined,
+                  useGradient: true,
+                  height: 50,
+                  onPressed: () => _openShop(context),
                 ),
               ),
             ],
           ),
-          const SizedBox(width: 20),
-          Expanded(
-            child: AppButton(
-              label: 'Beli di Toko Online',
-              icon: Icons.shopping_bag_outlined,
-              useGradient: true,
-              height: 50,
-              onPressed: () => _openShop(context),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

@@ -54,8 +54,11 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
         ),
       ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
           children: [
             // ── Category Selector Pills ──────────────────────────────────────
             _categorySelector(routine),
@@ -228,6 +231,8 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
               ),
             ],
           ],
+        ),
+          ),
         ),
       ),
     );

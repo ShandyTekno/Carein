@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -783,12 +784,16 @@ class _AnalysisScreenState extends State<AnalysisScreen>
     if (previewSize == null) {
       return CameraPreview(controller);
     }
+    // Di Web (webcam Chrome/Edge), previewSize sudah sesuai orientasi landscape.
+    // Di Android/iOS portrait, previewSize sensor landscape sehingga width & height dibalik.
+    final previewWidth = kIsWeb ? previewSize.width : previewSize.height;
+    final previewHeight = kIsWeb ? previewSize.height : previewSize.width;
     return ClipRect(
       child: FittedBox(
         fit: BoxFit.cover,
         child: SizedBox(
-          width: previewSize.height,
-          height: previewSize.width,
+          width: previewWidth,
+          height: previewHeight,
           child: CameraPreview(controller),
         ),
       ),
