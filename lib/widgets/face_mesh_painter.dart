@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
+import '../services/face_mesh_types.dart';
+
 /// Model titik landmark 2D ternormalisasi (0.0 - 1.0)
 class MeshPoint {
   final double x;
@@ -189,7 +191,9 @@ class FaceMeshOverlayPainter extends CustomPainter {
   final double pulseValue; // 0.0 s.d 1.0 (efek kedip)
   final bool showBoundingBoxes;
   final bool showCornerBrackets;
+  final bool showScanBeam;
   final String activeZone; // 'T-ZONE', 'CHEEKS', 'CHIN', 'OVERALL'
+  final LiveFaceMeshData? liveMesh; // Data real-time 468 titik dari Google ML Kit
 
   FaceMeshOverlayPainter({
     required this.scanProgress,
@@ -197,15 +201,124 @@ class FaceMeshOverlayPainter extends CustomPainter {
     required this.pulseValue,
     this.showBoundingBoxes = true,
     this.showCornerBrackets = true,
+    this.showScanBeam = true,
     this.activeZone = 'OVERALL',
+    this.liveMesh,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
+    final scanY = size.height * scanProgress;
+
+    if (liveMesh != null && liveMesh!.hasFace) {
+      _paintLiveMlKitMesh(canvas, size, liveMesh!, scanY);
+    } else {
+      _paintCanonicalMesh(canvas, size, scanY);
+    }
+
+    // ── 3. Garis Laser Pemindai (Cyber Scan Beam Cyan) ──────────────────────
+    if (showScanBeam) {
+      _drawScanBeam(canvas, size, scanY);
+    }
+
+    // ── 4. Bold Cyan Viewfinder Corner Brackets ─────────────────────────────
+    if (showCornerBrackets) {
+      _drawCyberCornerBrackets(canvas, size);
+    }
+  }
+
+  /// Menggambar 468 titik & jaring segitiga 3D REAL-TIME dari Google ML Kit Face Mesh
+  /// yang benar-benar menempel dan mengikuti gerak wajah di kamera.
+  void _paintLiveMlKitMesh(
+    Canvas canvas,
+    Size size,
+    LiveFaceMeshData mesh,
+    double scanY,
+  ) {
+    final imgW = mesh.imageSize.width;
+    final imgH = mesh.imageSize.height;
+    if (imgW <= 0 || imgH <= 0) return;
+
+    // Mapping koordinat tepat sesuai BoxFit.cover pada CameraPreview
+    final scale = math.max(size.width / imgW, size.height / imgH);
+    final dx = (size.width - imgW * scale) / 2.0;
+    final dy = (size.height - imgH * scale) / 2.0;
+
+    final mapped = List<Offset>.generate(mesh.points.length, (i) {
+      final pt = mesh.points[i];
+      final mx = mesh.isFrontCamera ? (imgW - pt.dx) : pt.dx;
+      return Offset(mx * scale + dx, pt.dy * scale + dy);
+    });
+
+    final revealLimitY = size.height * (meshRevealProgress + 0.12);
+
+    // 1. Gambar jaring segitiga 3D asli dari ML Kit
+    final linePaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.45 * meshRevealProgress)
+      ..strokeWidth = 0.75
+      ..style = PaintingStyle.stroke;
+
+    final activeLinePaint = Paint()
+      ..color = const Color(0xFF00E5FF).withValues(alpha: 0.90 * meshRevealProgress)
+      ..strokeWidth = 1.15
+      ..style = PaintingStyle.stroke;
+
+    for (final tri in mesh.triangles) {
+      final i0 = tri[0];
+      final i1 = tri[1];
+      final i2 = tri[2];
+      if (i0 >= mapped.length || i1 >= mapped.length || i2 >= mapped.length) {
+        continue;
+      }
+      final p0 = mapped[i0];
+      final p1 = mapped[i1];
+      final p2 = mapped[i2];
+
+      final maxY = math.max(p0.dy, math.max(p1.dy, p2.dy));
+      if (maxY > revealLimitY) continue;
+
+      final isNearScan = showScanBeam &&
+          ((p0.dy - scanY).abs() < 24 ||
+              (p1.dy - scanY).abs() < 24 ||
+              (p2.dy - scanY).abs() < 24);
+      final paint = isNearScan ? activeLinePaint : linePaint;
+
+      canvas.drawLine(p0, p1, paint);
+      canvas.drawLine(p1, p2, paint);
+      canvas.drawLine(p2, p0, paint);
+    }
+
+    // 2. Gambar 468 titik landmark wajah real-time
+    final dotPaint = Paint()..style = PaintingStyle.fill;
+    final glowPaint = Paint()..style = PaintingStyle.fill;
+
+    for (int i = 0; i < mapped.length; i++) {
+      final pt = mapped[i];
+      if (pt.dy > revealLimitY) continue;
+
+      final distToScan = (pt.dy - scanY).abs();
+      final isScanActive = showScanBeam && distToScan < 28.0;
+
+      if (isScanActive) {
+        final glowFactor = (1.0 - (distToScan / 28.0)).clamp(0.0, 1.0);
+        final radius = 1.8 + glowFactor * 1.5;
+        dotPaint.color =
+            Color.lerp(Colors.white, const Color(0xFF00E5FF), glowFactor)!;
+        glowPaint.color =
+            const Color(0xFF00E5FF).withValues(alpha: 0.45 * glowFactor);
+        canvas.drawCircle(pt, radius * 2.2, glowPaint);
+        canvas.drawCircle(pt, radius, dotPaint);
+      } else {
+        dotPaint.color = Colors.white.withValues(alpha: 0.85 * meshRevealProgress);
+        canvas.drawCircle(pt, 1.25, dotPaint);
+      }
+    }
+  }
+
+  /// Fallback panduan kanonikal saat wajah belum terdeteksi atau di Web (Chrome).
+  void _paintCanonicalMesh(Canvas canvas, Size size, double scanY) {
     final landmarks = MediaPipeFaceMeshGenerator.getCanonicalLandmarks();
     final connections = MediaPipeFaceMeshGenerator.getMeshConnections();
-
-    final scanY = size.height * scanProgress;
 
     // ── 1. Gambar Wireframe Mesh Lines (PUTIH ELEGAN sesuai referensi) ───────
     final linePaint = Paint()
@@ -228,7 +341,8 @@ class FaceMeshOverlayPainter extends CustomPainter {
 
         final maxPtY = math.max(pt1.dy, pt2.dy);
         if (maxPtY <= size.height * (meshRevealProgress + 0.12)) {
-          final isNearScan = (pt1.dy - scanY).abs() < 24 || (pt2.dy - scanY).abs() < 24;
+          final isNearScan = showScanBeam &&
+              ((pt1.dy - scanY).abs() < 24 || (pt2.dy - scanY).abs() < 24);
           canvas.drawLine(pt1, pt2, isNearScan ? activeLinePaint : linePaint);
         }
       }
@@ -244,7 +358,7 @@ class FaceMeshOverlayPainter extends CustomPainter {
       final py = p.y * size.height;
 
       final distToScan = (py - scanY).abs();
-      final isScanActive = distToScan < 30.0;
+      final isScanActive = showScanBeam && distToScan < 30.0;
 
       final revealThreshold = p.y;
       if (revealThreshold > meshRevealProgress + 0.10) continue;
@@ -273,8 +387,9 @@ class FaceMeshOverlayPainter extends CustomPainter {
       dotPaint.color = dotColor;
       canvas.drawCircle(Offset(px, py), radius, dotPaint);
     }
+  }
 
-    // ── 3. Garis Laser Pemindai (Cyber Scan Beam Cyan) ──────────────────────
+  void _drawScanBeam(Canvas canvas, Size size, double scanY) {
     final beamHeight = 4.0;
     final beamRect = Rect.fromLTWH(0, scanY - beamHeight / 2, size.width, beamHeight);
 
@@ -309,11 +424,6 @@ class FaceMeshOverlayPainter extends CustomPainter {
       ).createShader(trailRect);
 
     canvas.drawRect(trailRect, trailPaint);
-
-    // ── 4. Bold Cyan Viewfinder Corner Brackets (PERSIS GAMBAR REFERENSI) ────
-    if (showCornerBrackets) {
-      _drawCyberCornerBrackets(canvas, size);
-    }
   }
 
   /// Menggambar 4 sudut bracket siku warna cyan terang tebal (#00E5FF)
@@ -406,6 +516,8 @@ class FaceMeshOverlayPainter extends CustomPainter {
     return oldDelegate.scanProgress != scanProgress ||
         oldDelegate.meshRevealProgress != meshRevealProgress ||
         oldDelegate.pulseValue != pulseValue ||
-        oldDelegate.activeZone != activeZone;
+        oldDelegate.activeZone != activeZone ||
+        oldDelegate.showScanBeam != showScanBeam ||
+        oldDelegate.liveMesh != liveMesh;
   }
 }

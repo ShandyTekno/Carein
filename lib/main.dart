@@ -2,15 +2,21 @@ import 'package:flutter/material.dart';
 
 import 'core/supabase_config.dart';
 import 'screens/splash_screen.dart';
+import 'services/analysis_service.dart';
+import 'services/app_settings_service.dart';
 import 'services/auth_service.dart';
+import 'services/notification_service.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_controller.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Muat preferensi tema & tampilan tersimpan
+  // Muat preferensi tema, pengaturan sistem, notifikasi terjadwal, & riwayat lokal permanen
   await ThemeController.initialize();
+  await AppSettingsService.initialize();
+  await NotificationService.initialize();
+  await AnalysisService.loadLocalHistory();
 
   // Inisialisasi Supabase (jika kredensial sudah diisi di SupabaseConfig)
   await SupabaseConfig.initialize();

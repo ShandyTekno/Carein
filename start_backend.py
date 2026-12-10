@@ -30,10 +30,22 @@ def get_local_ips():
 
     return ips
 
+def _find_adb():
+    import shutil
+    adb_in_path = shutil.which("adb")
+    if adb_in_path:
+        return adb_in_path
+    local_app_data = os.environ.get("LOCALAPPDATA", "")
+    sdk_adb = os.path.join(local_app_data, "Android", "Sdk", "platform-tools", "adb.exe")
+    if os.path.exists(sdk_adb):
+        return sdk_adb
+    return "adb"
+
 def try_adb_reverse(port=8000):
     try:
+        adb_cmd = _find_adb()
         result = subprocess.run(
-            ["adb", "reverse", f"tcp:{port}", f"tcp:{port}"],
+            [adb_cmd, "reverse", f"tcp:{port}", f"tcp:{port}"],
             capture_output=True,
             text=True,
             timeout=3

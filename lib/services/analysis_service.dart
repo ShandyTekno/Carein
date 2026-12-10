@@ -2,10 +2,12 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/supabase_config.dart';
 import '../models/dummy_models.dart';
+import 'app_settings_service.dart';
 
 /// Hasil status penyimpanan analisis kulit
 class SaveAnalysisStatus {
@@ -24,11 +26,114 @@ class SaveAnalysisStatus {
 class AnalysisService {
   AnalysisService._();
 
-  /// Cache lokal hasil analisis selama sesi berlangsung.
+  static const _kLocalHistoryKey = 'carein_local_analysis_history_v1';
+  static bool _localLoaded = false;
+
+  /// Cache lokal hasil analisis (tersimpan permanen di perangkat).
   static final List<AnalysisResult> _localHistory = List.from(DummyData.history);
 
   /// Status penyimpanan terakhir untuk inspeksi UI
   static SaveAnalysisStatus? lastSaveStatus;
+
+  /// Muat riwayat analisis lokal permanen dari perangkat saat aplikasi dibuka.
+  static Future<void> loadLocalHistory() async {
+    if (_localLoaded) return;
+    _localLoaded = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_kLocalHistoryKey);
+      if (raw == null || raw.isEmpty) return;
+      final decoded = jsonDecode(raw) as List<dynamic>;
+      final parsed = decoded
+          .map((e) => _fromLocalJson(e as Map<String, dynamic>))
+          .toList();
+      if (parsed.isNotEmpty) {
+        _localHistory
+          ..clear()
+          ..addAll(parsed);
+      }
+    } catch (e) {
+      debugPrint('[AnalysisService] Gagal muat riwayat lokal: $e');
+    }
+  }
+
+  static Future<void> _persistLocalHistory() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final trimmed = _localHistory.take(15).toList();
+      final encoded = jsonEncode(trimmed.map(_toLocalJson).toList());
+      await prefs.setString(_kLocalHistoryKey, encoded);
+    } catch (e) {
+      debugPrint('[AnalysisService] Gagal simpan riwayat lokal: $e');
+    }
+  }
+
+  static Map<String, dynamic> _toLocalJson(AnalysisResult r) {
+    // Hindari base64 super besar > 600KB agar SharedPreferences tetap ringan
+    String? safeUrl = r.imageUrl;
+    if (safeUrl != null &&
+        safeUrl.startsWith('data:image') &&
+        safeUrl.length > 600000) {
+      safeUrl = null;
+    }
+    return {
+      'date': r.date,
+      'score': r.score,
+      'skin_type': r.skinType,
+      'insight': r.insight,
+      'image_url': safeUrl,
+      'metrics': r.metrics
+          .map((m) => {
+                'label': m.label,
+                'level': m.level,
+                'value': m.value,
+              })
+          .toList(),
+    };
+  }
+
+  static AnalysisResult _fromLocalJson(Map<String, dynamic> json) {
+    final rawMetrics = (json['metrics'] as List<dynamic>?) ?? const [];
+    final metrics = rawMetrics.map((m) {
+      final map = m as Map<String, dynamic>;
+      final label = map['label'] as String? ?? 'Metrik';
+      final value = (map['value'] as num?)?.toDouble() ?? 0.0;
+      final level = map['level'] as String? ?? _level(value * 100);
+      return SkinMetric(
+        label: label,
+        level: level,
+        value: value,
+        icon: _iconForLabel(label),
+      );
+    }).toList();
+
+    return AnalysisResult(
+      date: json['date'] as String? ?? '-',
+      score: (json['score'] as num?)?.toInt() ?? 0,
+      skinType: json['skin_type'] as String? ?? 'Normal',
+      insight: json['insight'] as String? ?? '',
+      imageUrl: json['image_url'] as String?,
+      metrics: metrics.isNotEmpty ? metrics : DummyData.latest.metrics,
+    );
+  }
+
+  static IconData _iconForLabel(String label) {
+    final l = label.toLowerCase();
+    if (l.contains('acne') || l.contains('jerawat')) {
+      return Icons.bubble_chart_rounded;
+    }
+    if (l.contains('oil') || l.contains('minyak')) {
+      return Icons.water_drop_outlined;
+    }
+    if (l.contains('dull') || l.contains('kusam')) {
+      return Icons.wb_sunny_outlined;
+    }
+    if (l.contains('spot') || l.contains('flek')) return Icons.blur_on_rounded;
+    if (l.contains('red') || l.contains('kemerahan')) {
+      return Icons.favorite_rounded;
+    }
+    return Icons.grain_rounded;
+  }
 
   /// Reset cache lokal saat berganti akun / logout
   static void resetSession() {
@@ -48,6 +153,33 @@ class AnalysisService {
     AnalysisResult result, {
     Uint8List? imageBytes,
   }) async {
+    final saveToCloud = AppSettingsService.savePhotosToCloud;
+
+    // Mode Privasi Lokal HP Saja: foto & hasil tidak diunggah ke Supabase
+    if (!saveToCloud) {
+      String? localImageUrl = result.imageUrl;
+      if (imageBytes != null) {
+        localImageUrl = 'data:image/jpeg;base64,${base64Encode(imageBytes)}';
+      }
+      final localResult = AnalysisResult(
+        date: result.date,
+        score: result.score,
+        skinType: result.skinType,
+        metrics: result.metrics,
+        insight: result.insight,
+        imageUrl: localImageUrl,
+      );
+      _localHistory.insert(0, localResult);
+      await _persistLocalHistory();
+      const status = SaveAnalysisStatus(
+        isSavedToCloud: false,
+        message: 'Mode Lokal HP Saja: foto & hasil disimpan permanen di perangkat ini.',
+      );
+      lastSaveStatus = status;
+      debugPrint('[AnalysisService] 🔒 ${status.message}');
+      return status;
+    }
+
     final client = SupabaseConfig.client;
     String? userId = client?.auth.currentUser?.id;
 
@@ -101,8 +233,9 @@ class AnalysisService {
       imageUrl: finalImageUrl,
     );
 
-    // 2. Selalu tambahkan ke cache lokal terlebih dahulu
+    // 2. Selalu tambahkan ke cache lokal permanen terlebih dahulu
     _localHistory.insert(0, updatedResult);
+    await _persistLocalHistory();
 
     if (client == null) {
       final status = SaveAnalysisStatus(
@@ -208,8 +341,13 @@ class AnalysisService {
 
   // ── Baca ───────────────────────────────────────────────────────────────────
 
-  /// Memuat riwayat analisis dari Supabase.
+  /// Memuat riwayat analisis dari Supabase (atau lokal permanen jika mode Lokal HP Saja aktif).
   static Future<List<AnalysisResult>> fetchHistory() async {
+    await loadLocalHistory();
+    if (!AppSettingsService.savePhotosToCloud) {
+      return List.from(_localHistory);
+    }
+
     final client = SupabaseConfig.client;
     if (client == null) {
       debugPrint('[AnalysisService] Supabase tidak terkonfigurasi, pakai data lokal.');
@@ -247,22 +385,26 @@ class AnalysisService {
     }
   }
 
-  /// Hapus semua riwayat milik user saat ini dari Supabase.
+  /// Hapus semua riwayat milik user saat ini dari Supabase & lokal.
   static Future<bool> clearHistory() async {
     final client = SupabaseConfig.client;
     final userId = client?.auth.currentUser?.id;
 
     if (client == null || userId == null) {
       _localHistory.clear();
-      return false;
+      await _persistLocalHistory();
+      return true;
     }
 
     try {
       await client.from('skin_analysis').delete().eq('user_id', userId);
       _localHistory.clear();
+      await _persistLocalHistory();
       return true;
     } catch (e) {
       debugPrint('[AnalysisService] ⚠️ Gagal hapus dari Supabase: $e');
+      _localHistory.clear();
+      await _persistLocalHistory();
       return false;
     }
   }

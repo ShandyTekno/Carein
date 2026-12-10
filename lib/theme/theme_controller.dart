@@ -34,9 +34,20 @@ class AppThemePalette {
 
   static const List<AppThemePalette> presets = [
     AppThemePalette(
+      id: 'aurora_glass',
+      name: 'Aurora Glass',
+      tagline: 'Luxury Derm & Glassmorphism (Default)',
+      primary: Color(0xFF6F8BF7),
+      primaryLight: Color(0xFFAACAFD),
+      secondary: Color(0xFF8F80DD),
+      softPrimary: Color(0xFFEEF3FF),
+      lightPrimary: Color(0xFFF8F9FC),
+      gradientColors: [Color(0xFF9C7CF2), Color(0xFF7C96F7)],
+    ),
+    AppThemePalette(
       id: 'rose_blush',
       name: 'Rose Blush',
-      tagline: 'Hangat & Elegan (Default)',
+      tagline: 'Hangat & Elegan',
       primary: Color(0xFFE8637C),
       primaryLight: Color(0xFFF472B6),
       secondary: Color(0xFFF97316),

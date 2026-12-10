@@ -3,10 +3,10 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../core/supabase_config.dart';
 import '../theme/app_theme.dart';
-import '../theme/theme_controller.dart';
+import '../widgets/aurora_widgets.dart';
 import '../widgets/carein_logo.dart';
-import 'login_screen.dart';
 import 'main_shell.dart';
+import 'onboarding_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -28,7 +28,8 @@ class _SplashScreenState extends State<SplashScreen>
     Future.delayed(const Duration(milliseconds: 2400), () {
       if (!mounted) return;
       final isLoggedIn = SupabaseConfig.client?.auth.currentUser != null;
-      final targetScreen = isLoggedIn ? const MainShell() : const LoginScreen();
+      final targetScreen =
+          isLoggedIn ? const MainShell() : const OnboardingScreen();
 
       Navigator.of(context).pushReplacement(
         PageRouteBuilder(
@@ -50,7 +51,6 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     final dark = AppTheme.isDark(context);
-    final palette = ThemeController.palette;
     final scale = CurvedAnimation(parent: _controller, curve: Curves.easeOutBack);
     final fade = CurvedAnimation(
       parent: _controller,
@@ -58,139 +58,98 @@ class _SplashScreenState extends State<SplashScreen>
     );
 
     return Scaffold(
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: BoxDecoration(
-          gradient: dark
-              ? const LinearGradient(
-                  colors: [Color(0xFF090F1E), Color(0xFF131D35), Color(0xFF0B1120)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                )
-              : palette.brandGradient,
-        ),
-        child: Stack(
-          children: [
-            // Soft ambient decorative circles
-            Positioned(
-              top: -80,
-              right: -60,
-              child: Container(
-                width: 240,
-                height: 240,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: (dark ? palette.primary : Colors.white)
-                      .withValues(alpha: dark ? 0.14 : 0.12),
-                ),
-              ),
-            ),
-            Positioned(
-              bottom: -100,
-              left: -70,
-              child: Container(
-                width: 260,
-                height: 260,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: (dark ? palette.secondary : Colors.white)
-                      .withValues(alpha: dark ? 0.10 : 0.10),
-                ),
-              ),
-            ),
-
-            // Main centered content
-            SafeArea(
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Elevated crisp circular badge around logo for sharp contrast
-                    ScaleTransition(
-                      scale: scale,
-                      child: Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.22),
-                              blurRadius: 32,
-                              offset: const Offset(0, 12),
-                            ),
-                          ],
+      body: AuroraBackground(
+        child: SafeArea(
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ScaleTransition(
+                  scale: scale,
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: dark
+                          ? AppColors.darkSurface
+                          : Colors.white.withValues(alpha: 0.92),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: dark ? 0.2 : 0.9),
+                        width: 2,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.auroraViolet.withValues(alpha: 0.25),
+                          blurRadius: 34,
+                          offset: const Offset(0, 14),
                         ),
-                        child: const CareinLogo(size: 96, showGlow: false),
-                      ),
+                      ],
                     ),
-                    const SizedBox(height: 26),
-
-                    // Brand Name & Frosted Tagline Pill
-                    FadeTransition(
-                      opacity: fade,
-                      child: Column(
-                        children: [
-                          Text(
-                            'Carein',
-                            style: GoogleFonts.nunito(
-                              fontSize: 40,
-                              fontWeight: FontWeight.w900,
-                              color: Colors.white,
-                              letterSpacing: -0.6,
-                              height: 1.1,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.18),
-                              borderRadius: BorderRadius.circular(30),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.30),
-                              ),
-                            ),
-                            child: Text(
-                              'AI Skin Analysis & Skincare',
-                              style: GoogleFonts.nunito(
-                                fontSize: 13,
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.4,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 56),
-
-                    // Clean Animated Dots Loader
-                    FadeTransition(
-                      opacity: fade,
-                      child: Column(
-                        children: [
-                          _DotsLoader(dotColor: Colors.white),
-                          const SizedBox(height: 12),
-                          Text(
-                            'Mempersiapkan pengalaman kulit terbaikmu...',
-                            style: GoogleFonts.nunito(
-                              fontSize: 12,
-                              color: Colors.white.withValues(alpha: 0.82),
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                    child: const CareinLogo(size: 88, showGlow: false),
+                  ),
                 ),
-              ),
+                const SizedBox(height: 24),
+                FadeTransition(
+                  opacity: fade,
+                  child: Column(
+                    children: [
+                      Text(
+                        'Carein',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 38,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.textPrimary(context),
+                          letterSpacing: -1.0,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: dark
+                              ? AppColors.darkSurface.withValues(alpha: 0.8)
+                              : Colors.white.withValues(alpha: 0.78),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: dark
+                                ? AppColors.darkBorder
+                                : Colors.white.withValues(alpha: 0.92),
+                          ),
+                        ),
+                        child: Text(
+                          'AI Skin Analysis & Skincare',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12.5,
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 52),
+                FadeTransition(
+                  opacity: fade,
+                  child: Column(
+                    children: [
+                      _DotsLoader(dotColor: AppColors.primary),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Mempersiapkan pengalaman kulit terbaikmu...',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12,
+                          color: AppTheme.textSecondary(context),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

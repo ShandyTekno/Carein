@@ -223,22 +223,30 @@ def _count_blobs(binary: np.ndarray, min_area: int, max_area: int) -> int:
 def _detect_face_region(img_rgb: np.ndarray) -> np.ndarray:
     """Potong area wajah jika terdeteksi agar background/baju tidak mengotori analisis."""
     try:
-        cascade_path = cv2.data.haarcascades + 'haarcascade_frontalface_default.xml'
-        face_cascade = cv2.CascadeClassifier(cascade_path)
-        gray = cv2.cvtColor(img_rgb, cv2.COLOR_RGB2GRAY)
-        faces = face_cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=4, minSize=(100, 100))
-        if len(faces) > 0:
-            faces = sorted(faces, key=lambda f: f[2] * f[3], reverse=True)
-            x, y, w, h = faces[0]
-            pad_x = int(w * 0.06)
-            pad_y = int(h * 0.06)
-            x1 = max(0, x - pad_x)
-            y1 = max(0, y - pad_y)
-            x2 = min(img_rgb.shape[1], x + w + pad_x)
-            y2 = min(img_rgb.shape[0], y + h + pad_y)
-            return img_rgb[y1:y2, x1:x2]
+        if hasattr(cv2, "CascadeClassifier") and hasattr(cv2, "data"):
+            cascade_path = cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
+            face_cascade = cv2.CascadeClassifier(cascade_path)
+            gray = cv2.cvtColor(img_rgb, cv2.COLOR_RGB2GRAY)
+            faces = face_cascade.detectMultiScale(
+                gray, scaleFactor=1.1, minNeighbors=4, minSize=(100, 100)
+            )
+            if len(faces) > 0:
+                faces = sorted(faces, key=lambda f: f[2] * f[3], reverse=True)
+                x, y, w, h = faces[0]
+                pad_x = int(w * 0.06)
+                pad_y = int(h * 0.06)
+                x1 = max(0, x - pad_x)
+                y1 = max(0, y - pad_y)
+                x2 = min(img_rgb.shape[1], x + w + pad_x)
+                y2 = min(img_rgb.shape[0], y + h + pad_y)
+                return img_rgb[y1:y2, x1:x2]
     except Exception as e:
         logger.warning(f"Face crop fallback: {e}")
+
+    # Smart center-face crop fallback (aman untuk OpenCV 5.x tanpa CascadeClassifier)
+    h, w = img_rgb.shape[:2]
+    if h >= 120 and w >= 120:
+        return img_rgb[int(h * 0.14):int(h * 0.86), int(w * 0.14):int(w * 0.86)]
     return img_rgb
 
 
@@ -494,7 +502,7 @@ def _lbp_numpy(gray: np.ndarray, radius: int = 1, n_points: int = 8) -> np.ndarr
     """
     h, w = gray.shape
     gray_f = gray.astype(np.float64)
-    lbp = np.zeros((h, w), dtype=np.uint8)
+    lbp = np.zeros((h, w), dtype=np.uint32)
 
     # Offset koordinat n_points tetangga melingkar pada radius r
     for i in range(n_points):
@@ -520,8 +528,8 @@ def _lbp_numpy(gray: np.ndarray, radius: int = 1, n_points: int = 8) -> np.ndarr
                  dy  *      dx  * _shift(yi1, xi1)
         )
 
-        # Set bit ke-i pada LBP jika tetangga >= piksel tengah
-        bit = (neighbor >= gray_f).astype(np.uint8) * (1 << i)
+        # Set bit ke-i pada LBP jika tetangga >= piksel tengah (aman NumPy 2.x)
+        bit = (neighbor >= gray_f).astype(np.uint32) << np.uint32(i)
         lbp = lbp | bit
 
     return lbp

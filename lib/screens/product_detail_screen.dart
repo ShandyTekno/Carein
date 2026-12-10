@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/dummy_models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_button.dart';
+import '../widgets/aurora_widgets.dart';
 
 class ProductDetailScreen extends StatelessWidget {
   const ProductDetailScreen({super.key, required this.product});
@@ -45,9 +46,10 @@ class ProductDetailScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: SafeArea(
-        child: Column(
-          children: [
+      body: AuroraBackground(
+        child: SafeArea(
+          child: Column(
+            children: [
             Expanded(
               child: Center(
                 child: ConstrainedBox(
@@ -129,6 +131,7 @@ class ProductDetailScreen extends StatelessWidget {
             ),
             _bottomShopBar(context),
           ],
+        ),
         ),
       ),
     );

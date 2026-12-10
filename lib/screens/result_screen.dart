@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -7,554 +8,637 @@ import 'package:google_fonts/google_fonts.dart';
 import '../models/dummy_models.dart';
 import '../services/analysis_service.dart';
 import '../theme/app_theme.dart';
-import '../widgets/app_button.dart';
-import '../widgets/metric_tile.dart';
-import '../widgets/score_card.dart';
+import '../theme/theme_controller.dart';
+import '../widgets/aurora_widgets.dart';
 import 'recommendation_screen.dart';
 
-class ResultScreen extends StatelessWidget {
+/// Layar Hasil Analisis (Your Skin Report) bergaya Aurora Glassmorphism:
+/// - Foto wajah atas dengan Interactive Glowing Facial Landmark Pins
+/// - Frosted Pearl Draggable Bottom Sheet
+/// - Iridescent Hatched Pill Bar + Sparkle Tail
+/// - Partial-Border Metric Cards untuk seluruh 6 parameter Carein
+/// - Holographic AI Routine CTA Banner
+class ResultScreen extends StatefulWidget {
   const ResultScreen({
     super.key,
     required this.result,
     this.imageBytes,
     this.fromHistory = false,
+    this.mirrorImage = false,
   });
 
   final AnalysisResult result;
   final Uint8List? imageBytes;
   final bool fromHistory;
+  final bool mirrorImage;
+
+  @override
+  State<ResultScreen> createState() => _ResultScreenState();
+}
+
+class _ResultScreenState extends State<ResultScreen> {
+  int _selectedMetricIdx = 0;
+
+  static const List<Offset> _landmarkFractions = [
+    Offset(0.50, 0.38), // Forehead / Acne / T-Zone
+    Offset(0.36, 0.56), // Left Cheek / Oiliness
+    Offset(0.64, 0.54), // Right Cheek / Dullness
+    Offset(0.60, 0.72), // Chin / Dark Spots
+  ];
 
   @override
   Widget build(BuildContext context) {
+    final dark = AppTheme.isDark(context);
+    final metrics = widget.result.metrics;
+    final activeIdx =
+        metrics.isEmpty ? 0 : _selectedMetricIdx.clamp(0, metrics.length - 1);
+    final activeMetric = metrics.isNotEmpty ? metrics[activeIdx] : null;
+    final saveStatus = AnalysisService.lastSaveStatus;
+
     return Scaffold(
-      backgroundColor: AppColors.bg,
-      appBar: AppBar(
-        title: Text(
-          'Hasil Analisis',
-          style: GoogleFonts.nunito(fontWeight: FontWeight.w800),
-        ),
-        centerTitle: true,
-        leading: GestureDetector(
-          onTap: () => Navigator.of(context).pop(),
-          child: Container(
-            margin: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: const Icon(Icons.arrow_back_rounded,
-                size: 20, color: AppColors.navy),
-          ),
-        ),
-      ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-          children: [
-            _buildCloudSyncBanner(context),
-            const SizedBox(height: 14),
-            _photo(),
-            const SizedBox(height: 18),
-            _scoreSection(),
-            const SizedBox(height: 18),
-            // Metrics card
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
-              decoration: AppTheme.card(radius: 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: AppColors.softPrimary,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(Icons.bar_chart_rounded,
-                            size: 18, color: AppColors.primary),
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        'Rincian Kondisi Kulit',
-                        style: GoogleFonts.nunito(
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.navy,
-                        ),
-                      ),
-                      const Spacer(),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppColors.bg,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          '${result.metrics.length} Parameter',
-                          style: GoogleFonts.nunito(
-                            fontSize: 11.5,
-                            color: AppColors.grey,
-                            fontWeight: FontWeight.w700,
+      backgroundColor: dark ? AppColors.darkBg : const Color(0xFFEFECE6),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // ── 1. Top Portrait Face Photo + Soft Top Fade ─────────────────
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: MediaQuery.of(context).size.height * 0.56,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    _buildPortraitImage(),
+                    // Top soft pearl fade so header stays crisp
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: 112,
+                      child: IgnorePointer(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: dark
+                                  ? [
+                                      AppColors.darkBg.withValues(alpha: 0.92),
+                                      AppColors.darkBg.withValues(alpha: 0.0),
+                                    ]
+                                  : [
+                                      const Color(0xF5F2EFE9),
+                                      const Color(0xB8F2EFE9),
+                                      const Color(0x00F2EFE9),
+                                    ],
+                            ),
                           ),
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  for (final m in result.metrics) MetricTile(metric: m),
-                ],
-              ),
-            ),
-            const SizedBox(height: 18),
-            _insight(),
-            const SizedBox(height: 24),
-            AppButton(
-              label: 'Lihat Rekomendasi Skincare',
-              icon: Icons.spa_outlined,
-              useGradient: true,
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => RecommendationScreen(analysisResult: result),
-                ),
-              ),
-            ),
-          ],
-        ),
-          ),
-        ),
-      ),
-    );
-  }
+                    ),
 
-  Widget _photo() {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(24),
-      child: SizedBox(
-        height: 250,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (imageBytes != null)
-              Image.memory(imageBytes!, fit: BoxFit.cover)
-            else if (result.imageUrl != null && result.imageUrl!.isNotEmpty)
-              _buildImageFromUrl(result.imageUrl!)
-            else
-              Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Color(0xFFCCFBF1), Color(0xFFFFF5F0)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                ),
-                child: Icon(
-                  Icons.face_retouching_natural_rounded,
-                  size: 100,
-                  color: AppColors.primary.withValues(alpha: 0.5),
-                ),
-              ),
-            // Gradient overlay
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: 60,
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Colors.transparent,
-                      Colors.black.withValues(alpha: 0.35),
-                    ],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
-                ),
-              ),
-            ),
-            // Date badge
-            Positioned(
-              left: 14,
-              top: 14,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.92),
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.1),
-                      blurRadius: 10,
-                    ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.calendar_today_rounded,
-                        size: 12, color: AppColors.primary),
-                    const SizedBox(width: 6),
-                    Text(
-                      result.date,
-                      style: GoogleFonts.nunito(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.navy,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            // Verified badge
-            Positioned(
-              right: 14,
-              top: 14,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: AppColors.navy.withValues(alpha: 0.80),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.verified_rounded,
-                        size: 13, color: Color(0xFF38BDF8)),
-                    const SizedBox(width: 5),
-                    Text(
-                      'Terverifikasi',
-                      style: GoogleFonts.nunito(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
+                    // Interactive Glowing Facial Landmark Pins
+                    LayoutBuilder(
+                      builder: (context, box) {
+                        final count = metrics.length < _landmarkFractions.length
+                            ? metrics.length
+                            : _landmarkFractions.length;
+                        return Stack(
+                          children: List.generate(count, (i) {
+                            final pos = _landmarkFractions[i];
+                            final m = metrics[i];
+                            final isActive = i == activeIdx;
+                            return Positioned(
+                              left: box.maxWidth * pos.dx - 38,
+                              top: box.maxHeight * pos.dy - 22,
+                              child: GestureDetector(
+                                onTap: () {
+                                  ThemeController.triggerHaptic();
+                                  setState(() => _selectedMetricIdx = i);
+                                },
+                                child: SizedBox(
+                                  width: 76,
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      AnimatedContainer(
+                                        duration:
+                                            const Duration(milliseconds: 220),
+                                        width: isActive ? 15 : 11,
+                                        height: isActive ? 15 : 11,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: Colors.white
+                                              .withValues(alpha: 0.96),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: Colors.white
+                                                  .withValues(alpha: 0.85),
+                                              blurRadius: isActive ? 18 : 10,
+                                              spreadRadius: isActive ? 5 : 2,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      if (isActive) ...[
+                                        const SizedBox(height: 6),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: Colors.white
+                                                .withValues(alpha: 0.86),
+                                            borderRadius:
+                                                BorderRadius.circular(999),
+                                            boxShadow: [
+                                              BoxShadow(
+                                                color: Colors.black
+                                                    .withValues(alpha: 0.08),
+                                                blurRadius: 8,
+                                              ),
+                                            ],
+                                          ),
+                                          child: Text(
+                                            shortMetricName(m.label),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontSize: 9.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors.navy,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          }),
+                        );
+                      },
                     ),
                   ],
                 ),
               ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 
-  Widget _buildImageFromUrl(String url) {
-    if (url.startsWith('data:image')) {
-      try {
-        final commaIdx = url.indexOf(',');
-        if (commaIdx != -1) {
-          final b64 = url.substring(commaIdx + 1);
-          final bytes = base64Decode(b64);
-          return Image.memory(bytes, fit: BoxFit.cover);
-        }
-      } catch (_) {}
-    }
-    return Image.network(
-      url,
-      fit: BoxFit.cover,
-      loadingBuilder: (context, child, loadingProgress) {
-        if (loadingProgress == null) return child;
-        return Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Color(0xFFCCFBF1), Color(0xFFFFF5F0)],
-            ),
-          ),
-          child: const Center(
-            child: SizedBox(
-              width: 30,
-              height: 30,
-              child: CircularProgressIndicator(
-                strokeWidth: 2.5,
-                color: AppColors.primary,
+              // ── 2. Top Floating Header ─────────────────────────────────────
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        GlassCircleButton(
+                          icon: Icons.arrow_back_ios_new_rounded,
+                          onTap: () => Navigator.of(context).pop(),
+                        ),
+                        Text(
+                          'Hasil Analisis',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.textPrimary(context),
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                        GlassCircleButton(
+                          icon: saveStatus?.isSavedToCloud == true
+                              ? Icons.cloud_done_outlined
+                              : Icons.bookmark_border_rounded,
+                          onTap: () {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  saveStatus?.message ??
+                                      'Hasil analisis tersimpan di riwayat.',
+                                  style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 12.5),
+                                ),
+                                behavior: SnackBarBehavior.floating,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
-            ),
-          ),
-        );
-      },
-      errorBuilder: (_, __, ___) => Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFFCCFBF1), Color(0xFFFFF5F0)],
-          ),
-        ),
-        child: Icon(
-          Icons.face_retouching_natural_rounded,
-          size: 100,
-          color: AppColors.primary.withValues(alpha: 0.5),
-        ),
-      ),
-    );
-  }
 
-  Widget _scoreSection() {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: AppTheme.card(radius: 20),
-      child: Row(
-        children: [
-          ScoreRing(
-            score: result.score,
-            size: 96,
-            strokeWidth: 8.5,
-            fontSize: 26,
-            showOutOf100: true,
-          ),
-          const SizedBox(width: 18),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Skor Kesehatan Kulit',
-                  style: GoogleFonts.nunito(
-                    fontSize: 12.5,
-                    color: AppColors.grey,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Text(
-                      '${result.score}',
-                      style: GoogleFonts.nunito(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w900,
-                        color: AppColors.navy,
-                      ),
-                    ),
-                    Text(
-                      ' / 100',
-                      style: GoogleFonts.nunito(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.lightGrey,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 11, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: AppColors.softPrimary,
-                    borderRadius: BorderRadius.circular(20),
-                    border:
-                        Border.all(color: AppColors.primary.withValues(alpha: 0.20)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.water_drop_outlined,
-                          size: 13, color: AppColors.primary),
-                      const SizedBox(width: 5),
-                      Text(
-                        'Tipe: ${result.skinType}',
-                        style: GoogleFonts.nunito(
-                          fontSize: 12,
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w700,
+              // ── 3. Floating Frosted Pearl Draggable Bottom Sheet ───────────
+              DraggableScrollableSheet(
+                initialChildSize: 0.54,
+                minChildSize: 0.50,
+                maxChildSize: 0.88,
+                builder: (context, scrollCtrl) {
+                  return ClipRRect(
+                    borderRadius:
+                        const BorderRadius.vertical(top: Radius.circular(30)),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(30),
+                          ),
+                          gradient: dark
+                              ? LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    AppColors.darkSurface
+                                        .withValues(alpha: 0.94),
+                                    AppColors.darkBg,
+                                  ],
+                                )
+                              : const LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    Color(0xEDFCF9F7),
+                                    Color(0xFAFFFFFF),
+                                    Color(0xFFFFFFFF),
+                                  ],
+                                  stops: [0.0, 0.32, 1.0],
+                                ),
+                          border: Border(
+                            top: BorderSide(
+                              color: dark
+                                  ? AppColors.darkBorder
+                                  : Colors.white.withValues(alpha: 0.95),
+                            ),
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.08),
+                              blurRadius: 34,
+                              offset: const Offset(0, -12),
+                            ),
+                          ],
+                        ),
+                        child: ListView(
+                          controller: scrollCtrl,
+                          padding: const EdgeInsets.fromLTRB(18, 10, 18, 30),
+                          children: [
+                            // Drag Handle
+                            Center(
+                              child: Container(
+                                width: 44,
+                                height: 4,
+                                margin: const EdgeInsets.only(bottom: 16),
+                                decoration: BoxDecoration(
+                                  color: AppColors.lightGrey
+                                      .withValues(alpha: 0.55),
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                              ),
+                            ),
+
+                            // Score Row
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'Skor Kesehatan',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppTheme.textPrimary(context),
+                                  ),
+                                ),
+                                Text(
+                                  '${widget.result.score} / 100%',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.textPrimary(context),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+
+                            // Signature Iridescent Hatched Pill Bar + Sparkle Tail
+                            IridescentHatchedBar(score: widget.result.score),
+                            const SizedBox(height: 6),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'Kurang',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 10.5,
+                                    color: AppTheme.textSecondary(context),
+                                  ),
+                                ),
+                                Text(
+                                  widget.result.rating,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppTheme.textPrimary(context),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+
+                            // Signature Partial-Border Metric Cards (6 Metrics)
+                            SizedBox(
+                              height: 94,
+                              child: ListView.separated(
+                                scrollDirection: Axis.horizontal,
+                                clipBehavior: Clip.none,
+                                itemCount: metrics.length,
+                                separatorBuilder: (_, __) =>
+                                    const SizedBox(width: 9),
+                                itemBuilder: (context, i) {
+                                  final m = metrics[i];
+                                  return PartialBorderMetricCard(
+                                    label: shortMetricName(m.label),
+                                    percent: (m.value * 100).round(),
+                                    borderColor: auroraMetricColor(m.label),
+                                    isSelected: i == activeIdx,
+                                    onTap: () {
+                                      ThemeController.triggerHaptic();
+                                      setState(() => _selectedMetricIdx = i);
+                                    },
+                                  );
+                                },
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+
+                            // Signature Holographic AI Routine CTA Banner
+                            GestureDetector(
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => RecommendationScreen(
+                                    analysisResult: widget.result,
+                                  ),
+                                ),
+                              ),
+                              child: Container(
+                                padding: const EdgeInsets.fromLTRB(
+                                    16, 12, 12, 12),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(22),
+                                  gradient: const LinearGradient(
+                                    colors: [
+                                      Color(0xFFF8F8FB),
+                                      Color(0xFFFDF2FF),
+                                      Color(0xFFE7B7F8),
+                                      Color(0xFFB48FF5),
+                                    ],
+                                    stops: [0.0, 0.45, 0.78, 1.0],
+                                  ),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.92),
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFFB48FF5)
+                                          .withValues(alpha: 0.35),
+                                      blurRadius: 22,
+                                      offset: const Offset(0, 10),
+                                    ),
+                                  ],
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        'AI Carein menganalisis kulitmu & menyusun rutinitas AM/PM dengan produk terbaik.',
+                                        style: GoogleFonts.plusJakartaSans(
+                                          fontSize: 11.8,
+                                          height: 1.42,
+                                          fontWeight: FontWeight.w500,
+                                          color: const Color(0xFF262932),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Container(
+                                      width: 40,
+                                      height: 40,
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        shape: BoxShape.circle,
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: AppColors.auroraViolet
+                                                .withValues(alpha: 0.25),
+                                            blurRadius: 14,
+                                            offset: const Offset(0, 5),
+                                          ),
+                                        ],
+                                      ),
+                                      child: const Icon(
+                                        Icons.auto_awesome_rounded,
+                                        size: 18,
+                                        color: Color(0xFF2A2538),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+
+                            // Skin Type Row
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'Tipe Kulit',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppTheme.textSecondary(context),
+                                  ),
+                                ),
+                                Text(
+                                  widget.result.skinType,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.textPrimary(context),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+
+                            // Active Metric Detail & AI Insight Card
+                            if (activeMetric != null)
+                              Container(
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: dark
+                                      ? AppColors.darkSurfaceElevated
+                                      : const Color(0xFFF7F8FC),
+                                  borderRadius: BorderRadius.circular(18),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(
+                                          'Fokus: ${shortMetricName(activeMetric.label)} (${(activeMetric.value * 100).round()}%)',
+                                          style: GoogleFonts.plusJakartaSans(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppTheme.textPrimary(context),
+                                          ),
+                                        ),
+                                        Text(
+                                          activeMetric.level,
+                                          style: GoogleFonts.plusJakartaSans(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.primary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      widget.result.insight,
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 12,
+                                        height: 1.5,
+                                        color: AppTheme.textSecondary(context),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+
+                            const SizedBox(height: 14),
+
+                            // Primary Gradient Pill CTA
+                            GestureDetector(
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => RecommendationScreen(
+                                    analysisResult: widget.result,
+                                  ),
+                                ),
+                              ),
+                              child: Container(
+                                width: double.infinity,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 14),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(999),
+                                  gradient: const LinearGradient(
+                                    colors: [
+                                      Color(0xFF9C7CF2),
+                                      Color(0xFF7C96F7),
+                                    ],
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: AppColors.auroraViolet
+                                          .withValues(alpha: 0.42),
+                                      blurRadius: 20,
+                                      offset: const Offset(0, 8),
+                                    ),
+                                  ],
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    'Lihat Rekomendasi Skincare',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+                    ),
+                  );
+                },
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _insight() {
+  Widget _buildPortraitImage() {
+    if (widget.imageBytes != null) {
+      return Transform.flip(
+        flipX: widget.mirrorImage,
+        child: Image.memory(
+          widget.imageBytes!,
+          fit: BoxFit.cover,
+          alignment: const Alignment(0, -0.2),
+        ),
+      );
+    }
+
+    final url = widget.result.imageUrl;
+    if (url != null && url.isNotEmpty) {
+      if (url.startsWith('data:image')) {
+        try {
+          final b64 = url.split(',').last;
+          return Image.memory(
+            base64Decode(b64),
+            fit: BoxFit.cover,
+            alignment: const Alignment(0, -0.2),
+          );
+        } catch (_) {}
+      } else {
+        return Image.network(
+          url,
+          fit: BoxFit.cover,
+          alignment: const Alignment(0, -0.2),
+          errorBuilder: (_, __, ___) => _fallbackPortrait(),
+        );
+      }
+    }
+    return _fallbackPortrait();
+  }
+
+  Widget _fallbackPortrait() {
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFF0FDFA), Color(0xFFFFF5F0)],
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: AppColors.primary.withValues(alpha: 0.14),
+          colors: [Color(0xFFD9E7F4), Color(0xFFF5E3D9), Color(0xFFE3C9F8)],
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.eco_rounded,
-                    size: 17, color: AppColors.primary),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                'Insight Kulit',
-                style: GoogleFonts.nunito(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.primary,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            result.insight,
-            style: GoogleFonts.nunito(
-              fontSize: 14,
-              color: AppColors.navy,
-              height: 1.5,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCloudSyncBanner(BuildContext context) {
-    final status = AnalysisService.lastSaveStatus;
-    final isCloud = status?.isSavedToCloud ?? false;
-
-    return GestureDetector(
-      onTap: () {
-        showDialog(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            title: Row(
-              children: [
-                Icon(
-                  isCloud ? Icons.cloud_done_rounded : Icons.cloud_off_rounded,
-                  color: isCloud ? AppColors.success : AppColors.amber,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  isCloud ? 'Tersimpan di Cloud' : 'Status Sinkronisasi Supabase',
-                  style: GoogleFonts.nunito(fontWeight: FontWeight.w800, fontSize: 16),
-                ),
-              ],
-            ),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    status?.message ?? 'Belum ada status penyimpanan.',
-                    style: GoogleFonts.nunito(fontSize: 13.5, fontWeight: FontWeight.w600),
-                  ),
-                  if (status?.errorDetails != null) ...[
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
-                      child: Text(
-                        status!.errorDetails!,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontFamily: 'monospace',
-                          color: Color(0xFF334155),
-                        ),
-                      ),
-                    ),
-                  ],
-                  if (!isCloud) ...[
-                    const SizedBox(height: 14),
-                    Text(
-                      'Langkah perbaikan Supabase:',
-                      style: GoogleFonts.nunito(fontSize: 13, fontWeight: FontWeight.w800),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '1. Buka Supabase Dashboard > SQL Editor.\n'
-                      '2. Salin isi file "docs/supabase_schema.sql" dan tekan Run.\n'
-                      '3. Pastikan sudah login di aplikasi atau aktifkan Anonymous Sign-in di Auth > Providers.',
-                      style: GoogleFonts.nunito(fontSize: 12.5, color: AppColors.grey),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: Text('Tutup', style: GoogleFonts.nunito(fontWeight: FontWeight.w700)),
-              ),
-            ],
-          ),
-        );
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: isCloud
-              ? const Color(0xFFF0FDF4)
-              : const Color(0xFFFFFBEB),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: isCloud
-                ? const Color(0xFF86EFAC)
-                : const Color(0xFFFCD34D),
-          ),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              isCloud ? Icons.cloud_done_rounded : Icons.info_outline_rounded,
-              size: 18,
-              color: isCloud ? const Color(0xFF16A34A) : const Color(0xFFD97706),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                isCloud
-                    ? 'Tersimpan di Supabase Cloud Database'
-                    : 'Tersimpan di Lokal (Tap untuk info sinkronisasi Supabase)',
-                style: GoogleFonts.nunito(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: isCloud ? const Color(0xFF15803D) : const Color(0xFFB45309),
-                ),
-              ),
-            ),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: 16,
-              color: isCloud ? const Color(0xFF16A34A) : const Color(0xFFD97706),
-            ),
-          ],
+      child: Center(
+        child: Icon(
+          Icons.face_retouching_natural_rounded,
+          size: 110,
+          color: AppColors.primary.withValues(alpha: 0.45),
         ),
       ),
     );

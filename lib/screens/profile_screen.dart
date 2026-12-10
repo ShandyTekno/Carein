@@ -5,11 +5,15 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/supabase_config.dart';
 import '../services/analysis_service.dart';
+import '../services/app_settings_service.dart';
 import '../services/auth_service.dart';
+import '../services/notification_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_controller.dart';
+import '../widgets/app_settings_sheet.dart';
+import '../widgets/aurora_widgets.dart';
+import '../widgets/carein_logo.dart';
 import '../widgets/theme_settings_sheet.dart';
-import 'history_screen.dart';
 import 'login_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -22,17 +26,17 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  // Pengingat Skincare State
-  bool _morningReminder = true;
-  TimeOfDay _morningTime = const TimeOfDay(hour: 7, minute: 0);
+  // Pengingat Skincare State (disinkronkan dengan NotificationService)
+  late bool _morningReminder = NotificationService.current.morningEnabled;
+  late TimeOfDay _morningTime = NotificationService.current.morningTime;
 
-  bool _sunscreenReminder = true;
-  TimeOfDay _sunscreenTime = const TimeOfDay(hour: 12, minute: 30);
+  late bool _sunscreenReminder = NotificationService.current.sunscreenEnabled;
+  late TimeOfDay _sunscreenTime = NotificationService.current.sunscreenTime;
 
-  bool _nightReminder = true;
-  TimeOfDay _nightTime = const TimeOfDay(hour: 21, minute: 0);
+  late bool _nightReminder = NotificationService.current.nightEnabled;
+  late TimeOfDay _nightTime = NotificationService.current.nightTime;
 
-  bool _weeklyScanReminder = true;
+  late bool _weeklyScanReminder = NotificationService.current.weeklyScanEnabled;
 
   // ── Modal Informasi Pribadi ────────────────────────────────────────────────
   void _openPersonalInfo(BuildContext context) {
@@ -448,23 +452,74 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                 SizedBox(
                   width: double.infinity,
-                  height: 48,
-                  child: FilledButton(
-                    onPressed: () {
-                      Navigator.pop(ctx);
+                  height: 44,
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      final sent = await NotificationService.showTestNotification();
+                      if (!context.mounted) return;
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text('Pengaturan pengingat skincare disimpan! ⏰', style: GoogleFonts.nunito()),
+                          content: Text(
+                            sent
+                                ? 'Notifikasi tes dikirim! Cek bilah notifikasi HP kamu.'
+                                : 'Notifikasi lokal hanya aktif di HP Android/iOS.',
+                            style: GoogleFonts.plusJakartaSans(fontSize: 12.5),
+                          ),
                           behavior: SnackBarBehavior.floating,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.notifications_active_outlined, size: 17),
+                    label: Text(
+                      'Kirim Tes Notifikasi Sekarang',
+                      style: GoogleFonts.plusJakartaSans(
+                          fontSize: 13, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: FilledButton(
+                    onPressed: () async {
+                      await NotificationService.updateSettings(
+                        RoutineReminderSettings(
+                          morningEnabled: _morningReminder,
+                          morningTime: _morningTime,
+                          sunscreenEnabled: _sunscreenReminder,
+                          sunscreenTime: _sunscreenTime,
+                          nightEnabled: _nightReminder,
+                          nightTime: _nightTime,
+                          weeklyScanEnabled: _weeklyScanReminder,
+                        ),
+                      );
+                      if (ctx.mounted) Navigator.pop(ctx);
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'Jadwal notifikasi harian tersimpan (${formatTime(_morningTime)} & ${formatTime(_nightTime)})!',
+                            style: GoogleFonts.plusJakartaSans(fontSize: 12.5),
+                          ),
+                          behavior: SnackBarBehavior.floating,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
                         ),
                       );
                     },
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      backgroundColor: ThemeController.palette.primary,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14)),
                     ),
-                    child: Text('Simpan Pengingat', style: GoogleFonts.nunito(fontWeight: FontWeight.w800)),
+                    child: Text(
+                      'Simpan & Jadwalkan Pengingat',
+                      style: GoogleFonts.plusJakartaSans(
+                          fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
               ],
@@ -592,106 +647,122 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final latest = AnalysisService.latestResult;
 
-    return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
-        children: [
-          // ── Header ────────────────────────────────────────────────────────
-          Text(
-            'Profil Saya',
-            style: GoogleFonts.nunito(
-              fontSize: 24,
-              fontWeight: FontWeight.w900,
-              color: AppTheme.textPrimary(context),
-              letterSpacing: -0.3,
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          // ── Avatar Card ───────────────────────────────────────────────────
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: AppTheme.adaptiveCard(
-              context,
-              radius: 24,
-              gradient: AppTheme.isDark(context)
-                  ? const LinearGradient(
-                      colors: [Color(0xFF151E32), Color(0xFF1E293B)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    )
-                  : LinearGradient(
-                      colors: [
-                        ThemeController.palette.lightPrimary,
-                        Colors.white,
-                      ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-            ),
-            child: Column(
+    return AuroraBackground(
+      child: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 96),
+          children: [
+            // ── Top Bar ─────────────────────────────────────────────────────
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                ValueListenableBuilder<String>(
-                  valueListenable: AuthService.userNameNotifier,
-                  builder: (context, name, _) {
-                    final initial = name.isNotEmpty ? name[0].toUpperCase() : 'U';
-                    return Column(
-                      children: [
-                        Container(
-                          width: 86,
-                          height: 86,
-                          decoration: BoxDecoration(
-                            gradient: ThemeController.palette.brandGradient,
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: ThemeController.palette.primary
-                                    .withValues(alpha: 0.34),
-                                blurRadius: 18,
-                                offset: const Offset(0, 7),
-                              ),
-                            ],
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            initial,
-                            style: GoogleFonts.nunito(
-                              fontSize: 36,
-                              fontWeight: FontWeight.w900,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        Text(
-                          name,
-                          style: GoogleFonts.nunito(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w900,
-                            color: AppTheme.textPrimary(context),
-                            letterSpacing: -0.3,
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-                const SizedBox(height: 4),
-                ValueListenableBuilder<String>(
-                  valueListenable: AuthService.userEmailNotifier,
-                  builder: (context, email, _) => Text(
-                    email.isNotEmpty ? email : 'Tamu (Belum login Supabase)',
-                    style: GoogleFonts.nunito(
-                      fontSize: 13,
-                      color: AppTheme.textSecondary(context),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                const CareinBrandRow(),
+                GlassCircleButton(
+                  icon: Icons.logout_rounded,
+                  iconColor: AppColors.danger,
+                  onTap: () => _logout(context),
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 16),
+            const SizedBox(height: 18),
+            const AuroraEditorialTitle(
+              prefix: 'Profil',
+              italicFirst: 'Pengguna',
+            ),
+            const SizedBox(height: 16),
+
+            // ── Aurora Glass Profile Hero ──────────────────────────────────
+            AuroraGlassCard(
+              padding: const EdgeInsets.all(18),
+              radius: 26,
+              child: Row(
+                children: [
+                  ValueListenableBuilder<String>(
+                    valueListenable: AuthService.userNameNotifier,
+                    builder: (context, name, _) {
+                      final initial =
+                          name.isNotEmpty ? name[0].toUpperCase() : 'U';
+                      return Container(
+                        width: 62,
+                        height: 62,
+                        decoration: BoxDecoration(
+                          gradient: ThemeController.palette.brandGradient,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 3),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.auroraViolet
+                                  .withValues(alpha: 0.28),
+                              blurRadius: 18,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          initial,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 26,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ValueListenableBuilder<String>(
+                          valueListenable: AuthService.userNameNotifier,
+                          builder: (context, name, _) => Text(
+                            name,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.textPrimary(context),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        ValueListenableBuilder<String>(
+                          valueListenable: AuthService.userEmailNotifier,
+                          builder: (context, email, _) => Text(
+                            email.isNotEmpty
+                                ? email
+                                : 'Tamu (Belum login Supabase)',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 12,
+                              color: AppTheme.textSecondary(context),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.88),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            'Tipe Kulit: ${latest.skinType}',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
 
           // ── Quick Stats ───────────────────────────────────────────────────
           Row(
@@ -733,14 +804,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Column(
               children: [
                 _MenuItem(
-                  icon: Icons.palette_outlined,
-                  iconColor: ThemeController.palette.primary,
-                  title: 'Tema & Warna Aplikasi',
-                  subtitle:
-                      '${ThemeController.palette.name} • Mode Gelap & Ukuran Teks',
-                  onTap: () => ThemeSettingsSheet.show(context),
-                ),
-                _MenuItem(
                   icon: Icons.person_outline_rounded,
                   iconColor: ThemeController.palette.primary,
                   title: 'Informasi Pribadi',
@@ -748,15 +811,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   onTap: () => _openPersonalInfo(context),
                 ),
                 _MenuItem(
+                  icon: Icons.palette_outlined,
+                  iconColor: ThemeController.palette.primary,
+                  title: 'Tampilan & Tema',
+                  subtitle:
+                      '${ThemeController.palette.name} • Mode Gelap, Teks & Haptic',
+                  onTap: () => ThemeSettingsSheet.show(context),
+                ),
+                _MenuItem(
                   icon: Icons.bar_chart_rounded,
                   iconColor: AppColors.secondary,
                   title: 'Riwayat Analisis',
-                  subtitle: 'Grafik & perkembangan kulit',
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const HistoryScreen()),
-                    );
-                  },
+                  subtitle: 'Tren skor & perkembangan kulit',
+                  onTap: widget.onOpenHistory,
                 ),
                 _MenuItem(
                   icon: Icons.notifications_none_rounded,
@@ -765,25 +832,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   subtitle: 'Jadwal rutinitas skincare & sunscreen',
                   onTap: () => _openReminderSettings(context),
                 ),
-                _MenuItem(
-                  icon: Icons.tune_rounded,
-                  iconColor: AppColors.grey,
-                  title: 'Pengaturan Aplikasi',
-                  subtitle: 'Tema, koneksi Supabase & cache',
-                  onTap: () => ThemeSettingsSheet.show(context),
+                ValueListenableBuilder<AppSystemSettings>(
+                  valueListenable: AppSettingsService.notifier,
+                  builder: (context, sys, _) => _MenuItem(
+                    icon: Icons.tune_rounded,
+                    iconColor: AppColors.primary,
+                    title: 'Pengaturan Aplikasi',
+                    subtitle:
+                        'Foto: ${sys.savePhotosToCloud ? 'Cloud Supabase' : 'Lokal HP Saja'} • Kamera & Server AI',
+                    onTap: () => AppSettingsSheet.show(context),
+                  ),
                 ),
                 _MenuItem(
                   icon: Icons.info_outline_rounded,
                   iconColor: AppColors.grey,
                   title: 'Tentang Carein',
-                  subtitle: 'AI Skin Analysis & Care',
+                  subtitle: 'Versi 1.0.0 • AI Skin Analysis & Care',
                   isLast: true,
                   onTap: () => showAboutDialog(
                     context: context,
                     applicationName: 'Carein',
                     applicationVersion: '1.0.0',
+                    applicationIcon: const CareinLogo(size: 48, showGlow: false),
                     children: const [
-                      Text('Carein - Perawatan Kulit Cerdas dengan Teknologi MediaPipe Face Mesh.'),
+                      Text('Carein - Perawatan Kulit Cerdas dengan Teknologi AI Face Mesh.'),
                     ],
                   ),
                 ),
@@ -831,7 +903,47 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
           ),
+          const SizedBox(height: 14),
+
+          // ── Etika & Legalitas (Non-Medis) ─────────────────────────────────
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppTheme.isDark(context)
+                  ? AppColors.darkSurface.withValues(alpha: 0.72)
+                  : Colors.white.withValues(alpha: 0.74),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: AppTheme.isDark(context)
+                    ? AppColors.darkBorder
+                    : Colors.white.withValues(alpha: 0.92),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Etika & Legalitas (Non-Medis)',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.textPrimary(context),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Carein menyediakan analisis visual citra kulit berbasis AI dan panduan perawatan pemula. Hasil skrining bukan pengganti diagnosis dokter spesialis kulit (Sp.KK).',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11,
+                    height: 1.48,
+                    color: AppTheme.textSecondary(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
+      ),
       ),
     );
   }

@@ -38,6 +38,7 @@ class CareinLogo extends StatelessWidget {
           width: size,
           height: size,
           fit: BoxFit.cover,
+          filterQuality: FilterQuality.high,
           errorBuilder: (context, error, stackTrace) {
             return Container(
               width: size,

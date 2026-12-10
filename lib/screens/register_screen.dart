@@ -8,6 +8,7 @@ import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_text_field.dart';
+import '../widgets/aurora_widgets.dart';
 import '../widgets/google_sign_in_button.dart';
 import 'main_shell.dart';
 
@@ -175,91 +176,97 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final textPrimary = AppTheme.textPrimary(context);
     final textSecondary = AppTheme.textSecondary(context);
 
     return Scaffold(
       backgroundColor: AppTheme.bgColor(context),
-      appBar: AppBar(),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(22, 8, 22, 28),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Buat Akun Baru',
-                    style: TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.w900,
-                      color: textPrimary,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Mulai lacak kesehatan kulit wajah Anda bersama AI',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: textSecondary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 22),
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: AppTheme.adaptiveCard(context, radius: 24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+      body: AuroraBackground(
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(22, 12, 22, 28),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        GoogleSignInButton(
-                          label: 'Daftar dengan Google',
-                          isLoading: _isLoadingGoogle,
-                          onPressed: _signUpWithGoogle,
+                        GlassCircleButton(
+                          icon: Icons.arrow_back_ios_new_rounded,
+                          onTap: () => Navigator.of(context).pop(),
                         ),
-                        const SizedBox(height: 18),
-                        _buildOrDivider(),
-                        const SizedBox(height: 18),
-                        AppTextField(
-                          controller: _name,
-                          label: 'Nama Lengkap',
-                          icon: Icons.person_outline_rounded,
-                        ),
-                        const SizedBox(height: 12),
-                        AppTextField(
-                          controller: _email,
-                          label: 'Alamat Email',
-                          icon: Icons.mail_outline_rounded,
-                          keyboardType: TextInputType.emailAddress,
-                        ),
-                        const SizedBox(height: 12),
-                        AppTextField(
-                          controller: _password,
-                          label: 'Kata Sandi (min. 6 karakter)',
-                          icon: Icons.lock_outline_rounded,
-                          isPassword: true,
-                        ),
-                        const SizedBox(height: 12),
-                        AppTextField(
-                          controller: _confirm,
-                          label: 'Konfirmasi Kata Sandi',
-                          icon: Icons.lock_reset_rounded,
-                          isPassword: true,
-                        ),
-                        const SizedBox(height: 22),
-                        AppButton(
-                          label: 'Buat Akun Sekarang',
-                          isLoading: _isLoading,
-                          useGradient: true,
-                          onPressed: _register,
-                        ),
+                        const CareinBrandRow(fontSize: 17, logoSize: 30),
                       ],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 18),
+                    const AuroraEditorialTitle(
+                      prefix: 'Buat',
+                      italicFirst: 'Akun Baru',
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Mulai lacak kesehatan kulit wajah Anda bersama AI Carein',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: textSecondary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    AuroraGlassCard(
+                      padding: const EdgeInsets.all(20),
+                      radius: 28,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          GoogleSignInButton(
+                            label: 'Daftar dengan Google',
+                            isLoading: _isLoadingGoogle,
+                            onPressed: _signUpWithGoogle,
+                          ),
+                          const SizedBox(height: 16),
+                          _buildOrDivider(),
+                          const SizedBox(height: 16),
+                          AppTextField(
+                            controller: _name,
+                            label: 'Nama Lengkap',
+                            icon: Icons.person_outline_rounded,
+                          ),
+                          const SizedBox(height: 12),
+                          AppTextField(
+                            controller: _email,
+                            label: 'Alamat Email',
+                            icon: Icons.mail_outline_rounded,
+                            keyboardType: TextInputType.emailAddress,
+                          ),
+                          const SizedBox(height: 12),
+                          AppTextField(
+                            controller: _password,
+                            label: 'Kata Sandi (min. 6 karakter)',
+                            icon: Icons.lock_outline_rounded,
+                            isPassword: true,
+                          ),
+                          const SizedBox(height: 12),
+                          AppTextField(
+                            controller: _confirm,
+                            label: 'Konfirmasi Kata Sandi',
+                            icon: Icons.lock_reset_rounded,
+                            isPassword: true,
+                          ),
+                          const SizedBox(height: 20),
+                          AppButton(
+                            label: 'Buat Akun Sekarang',
+                            isLoading: _isLoading,
+                            useGradient: true,
+                            onPressed: _register,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

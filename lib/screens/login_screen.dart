@@ -7,9 +7,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/supabase_config.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
-import '../widgets/carein_logo.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_text_field.dart';
+import '../widgets/aurora_widgets.dart';
 import '../widgets/google_sign_in_button.dart';
 import 'main_shell.dart';
 import 'register_screen.dart';
@@ -135,138 +135,128 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final textPrimary = AppTheme.textPrimary(context);
     final textSecondary = AppTheme.textSecondary(context);
 
     return Scaffold(
       backgroundColor: AppTheme.bgColor(context),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SizedBox(height: 8),
-                  // Logo in crisp elevated badge
-                  Center(
-                    child: Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        boxShadow: AppTheme.elevatedShadow,
-                      ),
-                      child: const CareinLogo(size: 76, showGlow: false),
-                    ),
-                  ),
-                  const SizedBox(height: 22),
-
-                  // Title section
-                  Text(
-                    'Selamat Datang! 🌿',
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.nunito(
-                      fontSize: 26,
-                      fontWeight: FontWeight.w900,
-                      color: textPrimary,
-                      letterSpacing: -0.4,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Masuk untuk memantau kesehatan kulitmu',
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.nunito(
-                      fontSize: 14,
-                      color: textSecondary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Clean elevated form card for sharp contrast
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: AppTheme.adaptiveCard(context, radius: 24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // Google Sign In
-                        GoogleSignInButton(
-                          label: 'Lanjutkan dengan Google',
-                          isLoading: _isLoadingGoogle,
-                          onPressed: _loginGoogle,
-                        ),
-                        const SizedBox(height: 18),
-
-                        _buildOrDivider(),
-                        const SizedBox(height: 18),
-
-                        // Email field
-                        AppTextField(
-                          controller: _email,
-                          label: 'Alamat Email',
-                          icon: Icons.mail_outline_rounded,
-                          keyboardType: TextInputType.emailAddress,
-                        ),
-                        const SizedBox(height: 12),
-
-                        // Password field
-                        AppTextField(
-                          controller: _password,
-                          label: 'Kata Sandi',
-                          icon: Icons.lock_outline_rounded,
-                          isPassword: true,
-                        ),
-                        const SizedBox(height: 20),
-
-                        // Login button
-                        AppButton(
-                          label: 'Masuk',
-                          isLoading: _isLoadingEmail,
-                          useGradient: true,
-                          onPressed: _loginEmail,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-
-                  // Register link
-                  Center(
-                    child: Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
+      body: AuroraBackground(
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 8),
+                    const CareinBrandRow(fontSize: 19),
+                    const SizedBox(height: 22),
+                    Row(
                       children: [
                         Text(
-                          'Belum punya akun? ',
-                          style: GoogleFonts.nunito(
+                          'Analisis Kulit Wajah AI',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
                             color: textSecondary,
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                        GestureDetector(
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const RegisterScreen(),
-                            ),
-                          ),
-                          child: Text(
-                            'Daftar Sekarang',
-                            style: GoogleFonts.nunito(
-                              color: Theme.of(context).colorScheme.primary,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 13.5,
-                            ),
-                          ),
+                        const SizedBox(width: 6),
+                        const Icon(
+                          Icons.auto_awesome_rounded,
+                          size: 15,
+                          color: AppColors.metricOil,
                         ),
                       ],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 6),
+                    const AuroraEditorialTitle(
+                      prefix: 'Rawat',
+                      italicFirst: 'Kulit',
+                      italicSecond: 'Mulai Hari Ini',
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Pindai 6 parameter dermatologis secara objektif dan dapatkan panduan rutinitas AM/PM aman untuk pemula.',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12.5,
+                        height: 1.5,
+                        color: textSecondary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    AuroraGlassCard(
+                      padding: const EdgeInsets.all(20),
+                      radius: 28,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          GoogleSignInButton(
+                            label: 'Lanjutkan dengan Google',
+                            isLoading: _isLoadingGoogle,
+                            onPressed: _loginGoogle,
+                          ),
+                          const SizedBox(height: 16),
+                          _buildOrDivider(),
+                          const SizedBox(height: 16),
+                          AppTextField(
+                            controller: _email,
+                            label: 'Alamat Email',
+                            icon: Icons.mail_outline_rounded,
+                            keyboardType: TextInputType.emailAddress,
+                          ),
+                          const SizedBox(height: 12),
+                          AppTextField(
+                            controller: _password,
+                            label: 'Kata Sandi',
+                            icon: Icons.lock_outline_rounded,
+                            isPassword: true,
+                          ),
+                          const SizedBox(height: 18),
+                          AppButton(
+                            label: 'Masuk Sekarang',
+                            isLoading: _isLoadingEmail,
+                            useGradient: true,
+                            onPressed: _loginEmail,
+                          ),
+                          const SizedBox(height: 14),
+                          Center(
+                            child: Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  'Belum punya akun? ',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    color: textSecondary,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                GestureDetector(
+                                  onTap: () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => const RegisterScreen(),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'Daftar Akun Baru',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      color: AppColors.primary,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 12.5,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

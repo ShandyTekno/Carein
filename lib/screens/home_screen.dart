@@ -1,388 +1,628 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../models/dummy_models.dart';
 import '../services/analysis_service.dart';
 import '../services/auth_service.dart';
+import '../services/notification_service.dart';
 import '../services/recommendation_service.dart';
+import '../services/routine_storage_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_controller.dart';
-import '../widgets/analysis_card.dart';
-import '../widgets/product_card.dart';
-import '../widgets/score_card.dart';
-import '../widgets/section_title.dart';
+import '../widgets/aurora_widgets.dart';
 import '../widgets/theme_settings_sheet.dart';
-import 'product_detail_screen.dart';
-import 'recommendation_screen.dart';
 import 'result_screen.dart';
 
-class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key, required this.onAnalyze});
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({
+    super.key,
+    required this.onAnalyze,
+    this.onOpenProducts,
+    this.onOpenRoutine,
+  });
 
   final VoidCallback onAnalyze;
+  final VoidCallback? onOpenProducts;
+  final VoidCallback? onOpenRoutine;
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  bool _showExtraMetrics = false;
+
+  @override
+  void initState() {
+    super.initState();
+    RoutineStorageService.ensureLoaded();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
-        children: [
-          // ── Header Greeting ────────────────────────────────────────────────
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: ValueListenableBuilder<String>(
-                  valueListenable: AuthService.userNameNotifier,
-                  builder: (context, name, _) => Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Halo, ${name.split(' ').first} 👋',
-                        style: GoogleFonts.nunito(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w900,
-                          color: AppTheme.textPrimary(context),
-                          letterSpacing: -0.3,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Yuk cek kondisi kulitmu hari ini!',
-                        style: GoogleFonts.nunito(
-                          fontSize: 13.5,
-                          color: AppTheme.textSecondary(context),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              // Quick Theme Color Switcher button
-              _IconButton(
-                icon: Icons.palette_outlined,
-                badge: false,
-                iconColor: ThemeController.palette.primary,
-                onTap: () => ThemeSettingsSheet.show(context),
-              ),
-              const SizedBox(width: 8),
-              // Notification button
-              _IconButton(
-                icon: Icons.notifications_none_rounded,
-                badge: true,
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        'Tidak ada notifikasi baru.',
-                        style: GoogleFonts.nunito(),
-                      ),
-                      behavior: SnackBarBehavior.floating,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      duration: const Duration(seconds: 2),
-                    ),
-                  );
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
+    final dark = AppTheme.isDark(context);
+    final latest = AnalysisService.latestResult;
+    final routine = RecommendationService.getPersonalizedRoutine(latest);
+    final totalProducts =
+        routine.morningProducts.length + routine.nightProducts.length;
 
-          // ── Hero Analysis Card ─────────────────────────────────────────────
-          AnalysisCard(onPressed: onAnalyze),
-          const SizedBox(height: 20),
+    // 4 metrik utama di 2x2 grid + 2 metrik tambahan di drawer expandable
+    final metrics = latest.metrics;
+    final primaryFour = metrics.take(4).toList();
+    final extraTwo = metrics.length > 4 ? metrics.skip(4).take(2).toList() : <SkinMetric>[];
 
-          // ── Quick Stats Row ────────────────────────────────────────────────
-          Builder(builder: (context) {
-            final latest = AnalysisService.latestResult;
-            return Row(
+    return AuroraBackground(
+      child: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 96),
+          children: [
+            // ── Top Bar: Carein Brand + Palette + Notification ───────────────
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Expanded(
-                  child: _QuickStat(
-                    icon: Icons.favorite_rounded,
-                    label: 'Skor',
-                    value: '${latest.score}',
-                    color: AppColors.secondary,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _QuickStat(
-                    icon: Icons.water_drop_rounded,
-                    label: 'Tipe Kulit',
-                    value: latest.skinType,
-                    color: AppColors.primary,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _QuickStat(
-                    icon: Icons.wb_sunny_rounded,
-                    label: 'Rating',
-                    value: latest.rating,
-                    color: AppColors.amber,
-                  ),
+                const CareinBrandRow(),
+                Row(
+                  children: [
+                    GlassCircleButton(
+                      icon: Icons.palette_outlined,
+                      iconColor: ThemeController.palette.primary,
+                      onTap: () => ThemeSettingsSheet.show(context),
+                    ),
+                    const SizedBox(width: 8),
+                    GlassCircleButton(
+                      icon: Icons.notifications_none_rounded,
+                      showDot: true,
+                      onTap: () async {
+                        final rem = NotificationService.current;
+                        final h = rem.morningTime.hour.toString().padLeft(2, '0');
+                        final m = rem.morningTime.minute.toString().padLeft(2, '0');
+                        await NotificationService.showTestNotification();
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Pengingat Rutinitas Pagi aktif pukul $h:$m WIB (ubah jadwal di Profil → Notifikasi).',
+                              style: GoogleFonts.plusJakartaSans(fontSize: 12.5),
+                            ),
+                            behavior: SnackBarBehavior.floating,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            duration: const Duration(seconds: 3),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
                 ),
               ],
-            );
-          }),
-          const SizedBox(height: 24),
+            ),
+            const SizedBox(height: 18),
 
-          // ── Daily Tip Card ─────────────────────────────────────────────────
-          Builder(builder: (context) {
-            final dark = AppTheme.isDark(context);
-            return Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: dark
-                      ? [const Color(0xFF2A2111), const Color(0xFF1F1A12)]
-                      : [const Color(0xFFFFF8E7), const Color(0xFFFFF3CD)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: AppColors.amber.withValues(alpha: dark ? 0.35 : 0.25),
-                ),
-              ),
-              child: Row(
+            // ── Editorial Greeting & Headline ────────────────────────────────
+            ValueListenableBuilder<String>(
+              valueListenable: AuthService.userNameNotifier,
+              builder: (context, name, _) => Row(
                 children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: AppColors.amber.withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(14),
+                  Text(
+                    'Halo, ${name.split(' ').first}',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                      color: AppTheme.textSecondary(context),
                     ),
-                    child: const Icon(Icons.wb_sunny_outlined,
-                        color: AppColors.amber, size: 22),
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '☀️ Tips Hari Ini',
-                          style: GoogleFonts.nunito(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            color: dark
-                                ? const Color(0xFFFCD34D)
-                                : const Color(0xFFB45309),
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Gunakan sunscreen SPF 30+ setiap 2–3 jam saat beraktivitas di luar.',
-                          style: GoogleFonts.nunito(
-                            fontSize: 12.5,
-                            color: dark
-                                ? const Color(0xFFFDE68A)
-                                : const Color(0xFF78350F),
-                            fontWeight: FontWeight.w600,
-                            height: 1.35,
-                          ),
-                        ),
-                      ],
-                    ),
+                  const SizedBox(width: 6),
+                  const Icon(
+                    Icons.auto_awesome_rounded,
+                    size: 15,
+                    color: AppColors.metricOil,
                   ),
                 ],
               ),
-            );
-          }),
-          const SizedBox(height: 28),
+            ),
+            const SizedBox(height: 6),
+            const AuroraEditorialTitle(
+              prefix: 'Kulit',
+              italicFirst: 'Sehat',
+              italicSecond: 'Dimulai',
+            ),
+            const SizedBox(height: 18),
 
-          // ── Latest Analysis Section ────────────────────────────────────────
-          const SectionTitle('Analisis Terkini'),
-          const SizedBox(height: 14),
-          Builder(
-            builder: (context) {
-              final latest = AnalysisService.latestResult;
-              return ScoreCard(
-                result: latest,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        ResultScreen(result: latest, fromHistory: true),
-                  ),
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 28),
-
-          // ── Product Recommendations Carousel ──────────────────────────────
-          Builder(
-            builder: (context) {
-              final latest = AnalysisService.latestResult;
-              final routine =
-                  RecommendationService.getPersonalizedRoutine(latest);
-              final recommendedProducts = [
-                ...routine.morningProducts.take(3),
-                ...routine.nightProducts.take(3),
-              ];
-
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SectionTitle(
-                    'Rekomendasi Untukmu',
-                    actionLabel: 'Lihat semua',
-                    onAction: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            RecommendationScreen(analysisResult: latest),
+            // ── Hero Glass Card + Floating Glowing AI Scan FAB ───────────────
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                AuroraGlassCard(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+                  radius: 26,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Card Header
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  color: dark
+                                      ? AppColors.darkSurfaceElevated
+                                      : Colors.white.withValues(alpha: 0.90),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  Icons.calendar_today_rounded,
+                                  size: 15,
+                                  color: AppTheme.textPrimary(context),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Kesehatan Kulitmu',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppTheme.textPrimary(context),
+                                    ),
+                                  ),
+                                  Text(
+                                    'Pemindaian terakhir: ${latest.date}',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 11,
+                                      color: AppTheme.textSecondary(context),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                          GlassCircleButton(
+                            icon: Icons.north_east_rounded,
+                            size: 34,
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => ResultScreen(
+                                  result: latest,
+                                  fromHistory: true,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    height: 232,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      clipBehavior: Clip.none,
-                      itemCount: recommendedProducts.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 12),
-                      itemBuilder: (context, i) => MiniProductCard(
-                        product: recommendedProducts[i],
-                        onTap: () => Navigator.of(context).push(
+                      const SizedBox(height: 14),
+
+                      // KPI Score Row
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text(
+                            '${latest.score}%',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 32,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -1.0,
+                              color: AppTheme.textPrimary(context),
+                            ),
+                          ),
+                          Text(
+                            '${latest.rating} · ${latest.skinType}',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.textSecondary(context),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+
+                      // Signature 48-Tick Segmented Progress Meter
+                      TickProgressMeter(percent: latest.score),
+                      const SizedBox(height: 14),
+
+                      // 2x2 Inner Sub-Metric Glass Tiles with C-Ring Gauges
+                      _MetricPairGrid(
+                        metrics: primaryFour,
+                        onTapMetric: () => Navigator.of(context).push(
                           MaterialPageRoute(
-                            builder: (_) => ProductDetailScreen(
-                              product: recommendedProducts[i],
+                            builder: (_) => ResultScreen(
+                              result: latest,
+                              fromHistory: true,
                             ),
                           ),
                         ),
                       ),
+
+                      // Expandable +2 Extra Metrics Drawer
+                      if (extraTwo.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        GestureDetector(
+                          onTap: () => setState(
+                            () => _showExtraMetrics = !_showExtraMetrics,
+                          ),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: dark
+                                  ? AppColors.darkSurfaceElevated
+                                      .withValues(alpha: 0.72)
+                                  : Colors.white.withValues(alpha: 0.68),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: dark
+                                    ? AppColors.darkBorder
+                                    : Colors.white.withValues(alpha: 0.90),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '+${extraTwo.length} Metrik: ${extraTwo.map((m) => shortMetricName(m.label)).join(' · ')}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppTheme.textSecondary(context),
+                                    ),
+                                  ),
+                                ),
+                                Icon(
+                                  _showExtraMetrics
+                                      ? Icons.keyboard_arrow_up_rounded
+                                      : Icons.keyboard_arrow_down_rounded,
+                                  size: 16,
+                                  color: AppTheme.textSecondary(context),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        AnimatedCrossFade(
+                          duration: const Duration(milliseconds: 240),
+                          crossFadeState: _showExtraMetrics
+                              ? CrossFadeState.showSecond
+                              : CrossFadeState.showFirst,
+                          firstChild: const SizedBox.shrink(),
+                          secondChild: Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: _MetricPairGrid(
+                              metrics: extraTwo,
+                              onTapMetric: () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => ResultScreen(
+                                    result: latest,
+                                    fromHistory: true,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 22),
+
+            // ── Below-Card Today Section ─────────────────────────────────────
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Hari Ini · Rutinitas & Produk',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.textPrimary(context),
+                  ),
+                ),
+                GestureDetector(
+                  onTap: widget.onOpenRoutine,
+                  child: Text(
+                    'Lihat semua',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.primary,
                     ),
                   ),
-                ],
-              );
-            },
-          ),
-        ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+
+            ValueListenableBuilder<int>(
+              valueListenable: RoutineStorageService.versionNotifier,
+              builder: (context, _, __) {
+                final customAm = RoutineStorageService.customStepsFor('am');
+                final totalAm = routine.morningProducts.length + customAm.length;
+                int doneAm = 0;
+                for (int i = 0; i < routine.morningProducts.length; i++) {
+                  if (RoutineStorageService.isDone('am_ai_$i')) doneAm++;
+                }
+                for (final c in customAm) {
+                  if (RoutineStorageService.isDone(c.id)) doneAm++;
+                }
+                final pctAm =
+                    totalAm == 0 ? 0 : ((doneAm / totalAm) * 100).round();
+
+                return _TodayActionCard(
+                  icon: Icons.wb_sunny_outlined,
+                  iconBg: const Color(0xFFEEF3FF),
+                  iconColor: ThemeController.palette.primary,
+                  title: 'Rutinitas Pagi (AM)',
+                  subtitle:
+                      '$doneAm dari $totalAm langkah selesai · ${routine.primaryFocus}',
+                  pillText: '$pctAm%',
+                  pillBg: const Color(0xFFF3EBFF),
+                  pillColor: const Color(0xFF7454D6),
+                  onTap: widget.onOpenRoutine ?? () {},
+                );
+              },
+            ),
+            const SizedBox(height: 10),
+            _TodayActionCard(
+              icon: Icons.water_drop_outlined,
+              iconBg: const Color(0xFFFCECEF),
+              iconColor: const Color(0xFFD96D78),
+              title: 'Kurasi Produk Untukmu',
+              subtitle: '$totalProducts produk aman sesuai 6 metrik kulitmu',
+              pillText: '96% Cocok',
+              pillBg: const Color(0xFFE9F8F5),
+              pillColor: const Color(0xFF2E8E7E),
+              onTap: widget.onOpenProducts ?? () {},
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-// ── Helpers ──────────────────────────────────────────────────────────────────
+class _MetricPairGrid extends StatelessWidget {
+  const _MetricPairGrid({
+    required this.metrics,
+    required this.onTapMetric,
+  });
 
-class _IconButton extends StatelessWidget {
-  const _IconButton({
-    required this.icon,
+  final List<SkinMetric> metrics;
+  final VoidCallback onTapMetric;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <Widget>[];
+    for (int i = 0; i < metrics.length; i += 2) {
+      final left = metrics[i];
+      final right = i + 1 < metrics.length ? metrics[i + 1] : null;
+      rows.add(
+        Row(
+          children: [
+            Expanded(
+              child: _SubMetricGlassTile(metric: left, onTap: onTapMetric),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: right != null
+                  ? _SubMetricGlassTile(metric: right, onTap: onTapMetric)
+                  : const SizedBox.shrink(),
+            ),
+          ],
+        ),
+      );
+      if (i + 2 < metrics.length) {
+        rows.add(const SizedBox(height: 10));
+      }
+    }
+    return Column(children: rows);
+  }
+}
+
+class _SubMetricGlassTile extends StatelessWidget {
+  const _SubMetricGlassTile({
+    required this.metric,
     required this.onTap,
-    this.badge = false,
-    this.iconColor,
+  });
+
+  final SkinMetric metric;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = AppTheme.isDark(context);
+    final pct = (metric.value * 100).round();
+    final ringColor = auroraMetricColor(metric.label);
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(13, 12, 11, 12),
+        decoration: BoxDecoration(
+          color: dark
+              ? AppColors.darkSurface.withValues(alpha: 0.88)
+              : Colors.white.withValues(alpha: 0.88),
+          borderRadius: BorderRadius.circular(19),
+          border: Border.all(
+            color: dark
+                ? AppColors.darkBorder
+                : Colors.white.withValues(alpha: 0.94),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF697298).withValues(alpha: 0.08),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    shortMetricName(metric.label),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: AppTheme.textSecondary(context),
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '$pct%',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 17.5,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.4,
+                      color: AppTheme.textPrimary(context),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    metric.level,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 10,
+                      color: AppTheme.textSecondary(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            OpenArcCRing(value: metric.value, color: ringColor),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TodayActionCard extends StatelessWidget {
+  const _TodayActionCard({
+    required this.icon,
+    required this.iconBg,
+    required this.iconColor,
+    required this.title,
+    required this.subtitle,
+    required this.pillText,
+    required this.pillBg,
+    required this.pillColor,
+    required this.onTap,
   });
 
   final IconData icon;
+  final Color iconBg;
+  final Color iconColor;
+  final String title;
+  final String subtitle;
+  final String pillText;
+  final Color pillBg;
+  final Color pillColor;
   final VoidCallback onTap;
-  final bool badge;
-  final Color? iconColor;
 
   @override
   Widget build(BuildContext context) {
     final dark = AppTheme.isDark(context);
     return GestureDetector(
       onTap: onTap,
-      child: Stack(
-        children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: dark ? AppColors.darkSurface : AppColors.surface,
-              borderRadius: BorderRadius.circular(15),
-              border: Border.all(
-                  color: dark ? AppColors.darkBorder : AppColors.border),
-              boxShadow: dark ? [] : AppTheme.softShadow,
-            ),
-            child: Icon(
-              icon,
-              color: iconColor ?? AppTheme.textPrimary(context),
-              size: 22,
-            ),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        decoration: BoxDecoration(
+          color: dark
+              ? AppColors.darkSurface.withValues(alpha: 0.88)
+              : Colors.white.withValues(alpha: 0.84),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: dark
+                ? AppColors.darkBorder
+                : Colors.white.withValues(alpha: 0.94),
           ),
-          if (badge)
-            Positioned(
-              top: 10,
-              right: 11,
-              child: Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: AppColors.secondary,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                      color: dark ? AppColors.darkSurface : Colors.white,
-                      width: 1.5),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF697298).withValues(alpha: 0.08),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: dark ? iconColor.withValues(alpha: 0.18) : iconBg,
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Icon(icon, size: 19, color: iconColor),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textPrimary(context),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 11,
+                      color: AppTheme.textSecondary(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: dark ? pillColor.withValues(alpha: 0.18) : pillBg,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                pillText,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  color: pillColor,
                 ),
               ),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-class _QuickStat extends StatelessWidget {
-  const _QuickStat({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.color,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
-      decoration: AppTheme.adaptiveCard(context, radius: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 16, color: color),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            value,
-            style: GoogleFonts.nunito(
-              fontSize: 15,
-              fontWeight: FontWeight.w900,
-              color: AppTheme.textPrimary(context),
-              letterSpacing: -0.3,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 1),
-          Text(
-            label,
-            style: GoogleFonts.nunito(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: AppTheme.textSecondary(context),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
