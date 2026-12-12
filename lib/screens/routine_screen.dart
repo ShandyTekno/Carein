@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../services/analysis_service.dart';
+import '../services/notification_service.dart';
 import '../services/recommendation_service.dart';
 import '../services/routine_storage_service.dart';
 import '../theme/app_theme.dart';
@@ -29,7 +32,7 @@ class RoutineScreen extends StatefulWidget {
 }
 
 class _RoutineScreenState extends State<RoutineScreen> {
-  bool _isPm = false;
+  late bool _isPm = DateTime.now().hour >= 17;
 
   @override
   void initState() {
@@ -325,7 +328,11 @@ class _RoutineScreenState extends State<RoutineScreen> {
                   prefix: 'Rutinitas',
                   italicFirst: 'Harianmu',
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 14),
+
+                // Live Clock Card (Jam Sekarang Real-Time + Jadwal Pengingat)
+                const _LiveClockCard(),
+                const SizedBox(height: 14),
 
                 // AM / PM Pill Switch
                 Container(
@@ -480,6 +487,164 @@ class _RoutineScreenState extends State<RoutineScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+class _LiveClockCard extends StatefulWidget {
+  const _LiveClockCard();
+
+  @override
+  State<_LiveClockCard> createState() => _LiveClockCardState();
+}
+
+class _LiveClockCardState extends State<_LiveClockCard> {
+  late DateTime _now = DateTime.now();
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) {
+        setState(() => _now = DateTime.now());
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  String _two(int v) => v.toString().padLeft(2, '0');
+
+  String _dayName(int weekday) => const [
+        '',
+        'Senin',
+        'Selasa',
+        'Rabu',
+        'Kamis',
+        'Jumat',
+        'Sabtu',
+        'Minggu',
+      ][weekday];
+
+  String _monthName(int month) => const [
+        '',
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'Mei',
+        'Jun',
+        'Jul',
+        'Agu',
+        'Sep',
+        'Okt',
+        'Nov',
+        'Des',
+      ][month];
+
+  String _periodLabel(int hour) {
+    if (hour >= 4 && hour < 11) return 'Waktu Pagi';
+    if (hour >= 11 && hour < 15) return 'Waktu Siang';
+    if (hour >= 15 && hour < 18) return 'Waktu Sore';
+    return 'Waktu Malam';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = AppTheme.isDark(context);
+    final accent = ThemeController.palette.primary;
+    final rem = NotificationService.current;
+    final isNight = _now.hour >= 17 || _now.hour < 4;
+    final targetTime = isNight ? rem.nightTime : rem.morningTime;
+    final reminderLabel =
+        '${_two(targetTime.hour)}:${_two(targetTime.minute)} WIB';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+      decoration: BoxDecoration(
+        color: dark
+            ? AppColors.darkSurface.withValues(alpha: 0.86)
+            : Colors.white.withValues(alpha: 0.84),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: dark
+              ? AppColors.darkBorder
+              : Colors.white.withValues(alpha: 0.94),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF697298).withValues(alpha: 0.08),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: dark ? 0.22 : 0.12),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(
+              isNight ? Icons.nightlight_round : Icons.wb_sunny_rounded,
+              size: 20,
+              color: isNight ? accent : AppColors.amber,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${_two(_now.hour)}:${_two(_now.minute)}:${_two(_now.second)} WIB',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.3,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: AppTheme.textPrimary(context),
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  '${_dayName(_now.weekday)}, ${_now.day} ${_monthName(_now.month)} ${_now.year} · Pengingat $reminderLabel',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11,
+                    color: AppTheme.textSecondary(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: dark ? 0.22 : 0.12),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              _periodLabel(_now.hour),
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: accent,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
