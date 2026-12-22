@@ -1,0 +1,11 @@
+{
+  "model_name": "acne_yolov8n",
+  "format": "onnx",
+  "input_size": 640,
+  "conf_threshold": 0.25,
+  "iou_threshold": 0.45,
+  "classes": ["acne"],
+  "max_spots_for_100": 15,
+  "max_coverage_for_100": 0.20,
+  "note": "Skor skrining visual non-medis; bukan diagnosis klinis."
+}

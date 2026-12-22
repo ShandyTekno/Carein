@@ -9,12 +9,15 @@ import 'package:http/http.dart' as http;
 import '../models/dummy_models.dart';
 
 /// Konfigurasi URL backend Carein.
+/// - Production Cloud      → https://carein-7cc3c.containers.snapdeploy.app
 /// - Web / Windows Desktop → http://127.0.0.1:8000
 /// - Android Emulator      → http://10.0.2.2:8000
 /// - Physical Android USB  → http://127.0.0.1:8000 (dengan "adb reverse tcp:8000 tcp:8000")
 /// - Physical Android Wi-Fi→ IP LAN PC (mis. http://10.184.136.227:8000)
 class ApiConfig {
   static String? customBaseUrl;
+  static const String productionUrl =
+      'https://carein-7cc3c.containers.snapdeploy.app';
   static const int _port = 8000;
   static String? _resolvedUrl;
 
@@ -25,13 +28,15 @@ class ApiConfig {
     }
     if (kIsWeb) {
       return [
+        productionUrl,
         'http://127.0.0.1:$_port',
         'http://localhost:$_port',
       ];
     }
     if (defaultTargetPlatform == TargetPlatform.android) {
       return [
-        'http://127.0.0.1:$_port',     // USB ADB Reverse (prioritas utama HP fisik)
+        productionUrl,                 // Cloud SnapDeploy (selalu tersedia via internet)
+        'http://127.0.0.1:$_port',     // USB ADB Reverse (cadangan lokal)
         'http://localhost:$_port',     // USB localhost
         'http://10.0.2.2:$_port',      // Android Emulator
         'http://10.184.136.227:$_port',// IP LAN PC saat ini
@@ -40,6 +45,7 @@ class ApiConfig {
       ];
     }
     return [
+      productionUrl,
       'http://127.0.0.1:$_port',
       'http://localhost:$_port',
       'http://10.184.136.227:$_port',
@@ -65,7 +71,7 @@ class ApiConfig {
       try {
         final res = await http
             .get(Uri.parse('$url/health'))
-            .timeout(const Duration(milliseconds: 1200));
+            .timeout(const Duration(milliseconds: 4500));
         if (res.statusCode == 200) return url;
       } catch (_) {}
       return null;

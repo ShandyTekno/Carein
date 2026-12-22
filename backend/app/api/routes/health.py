@@ -1,0 +1,42 @@
+from fastapi import APIRouter
+
+from app.core.config import ACNE_ONNX_PATH, API_VERSION
+
+router = APIRouter()
+
+
+@router.get("/")
+def read_root():
+    acne_mode = "YOLOv8n-ONNX ✅" if ACNE_ONNX_PATH.exists() else "OpenCV HSV+Blob ⚡"
+    return {
+        "status": "success",
+        "message": f"Carein Hybrid AI API v{API_VERSION} berjalan | Acne: {acne_mode}",
+    }
+
+
+@router.get("/health")
+def health_check():
+    return {
+        "status": "ok",
+        "acne_engine": "YOLOv8n-ONNX" if ACNE_ONNX_PATH.exists() else "HSV+Blob",
+        "texture_engine": "LBP+Laplacian (OpenCV)",
+        "onnx_ready": ACNE_ONNX_PATH.exists(),
+    }
+
+
+@router.get("/engine-info")
+def engine_info():
+    return {
+        "architecture": "FastAPI + ONNX Runtime (CPU) + OpenCV Hybrid",
+        "engines": {
+            "acne": "YOLOv8n (ONNX Runtime CPU)" if ACNE_ONNX_PATH.exists() else "OpenCV HSV+Blob (fallback)",
+            "oiliness": "OpenCV Specular Highlight Analysis (temporary)",
+            "dullness": "OpenCV HSV + LAB Color Space (temporary)",
+            "dark_spot": "OpenCV Adaptive Thresholding + LAB (temporary)",
+            "redness": "OpenCV RGB Erythema + HSV (temporary)",
+            "texture": "OpenCV LBP + Laplacian Variance (temporary)",
+        },
+        "models": {
+            "acne": {"path": str(ACNE_ONNX_PATH), "exists": ACNE_ONNX_PATH.exists()},
+        },
+    }
