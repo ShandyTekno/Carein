@@ -1,0 +1,18 @@
+[
+  {
+    "name": "Cetaphil Gentle Skin Cleanser",
+    "brand": "Cetaphil",
+    "category": "Cleanser",
+    "ingredient": "Niacinamide + Panthenol + Glycerin",
+    "price": "Rp 119.000",
+    "size": "125 ml",
+    "usage_time": "AM_PM",
+    "target_profiles": ["dry", "normal"],
+    "description": "Pembersih wajah lembut bebas sabun dan pewangi yang menjaga kelembapan alami kulit sensitif.",
+    "how_to_use": "Usapkan lembut pada wajah basah atau kering, pijat melingkar 30 detik lalu bilas.",
+    "reason": "Membersihkan kotoran tanpa membuat kulit terasa ketarik atau kering.",
+    "shop_url": "https://shopee.co.id/search?keyword=cetaphil%20gentle%20skin%20cleanser",
+    "image_asset": null,
+    "tint_hex": "#84A1FF"
+  }
+]

@@ -32,12 +32,19 @@ class ProductImage extends StatelessWidget {
         border: Border.all(color: AppColors.border),
       ),
       clipBehavior: Clip.antiAlias,
-      child: product.imageAsset != null
-          ? Image.asset(
-              product.imageAsset!,
-              fit: BoxFit.contain,
-              errorBuilder: (context, error, stackTrace) => _iconFallback(),
-            )
+      child: product.imageAsset != null && product.imageAsset!.isNotEmpty
+          ? (product.imageAsset!.startsWith('http://') ||
+                  product.imageAsset!.startsWith('https://')
+              ? Image.network(
+                  product.imageAsset!,
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) => _iconFallback(),
+                )
+              : Image.asset(
+                  product.imageAsset!,
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) => _iconFallback(),
+                ))
           : _iconFallback(),
     );
   }

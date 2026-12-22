@@ -264,16 +264,28 @@ class _AuroraProductCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(16),
                   ),
                   clipBehavior: Clip.antiAlias,
-                  child: product.imageAsset != null
-                      ? Image.asset(
-                          product.imageAsset!,
-                          fit: BoxFit.contain,
-                          errorBuilder: (_, __, ___) => Icon(
-                            Icons.water_drop_outlined,
-                            color: product.tint,
-                            size: 24,
-                          ),
-                        )
+                  child: product.imageAsset != null &&
+                          product.imageAsset!.isNotEmpty
+                      ? (product.imageAsset!.startsWith('http://') ||
+                              product.imageAsset!.startsWith('https://')
+                          ? Image.network(
+                              product.imageAsset!,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, __, ___) => Icon(
+                                Icons.water_drop_outlined,
+                                color: product.tint,
+                                size: 24,
+                              ),
+                            )
+                          : Image.asset(
+                              product.imageAsset!,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, __, ___) => Icon(
+                                Icons.water_drop_outlined,
+                                color: product.tint,
+                                size: 24,
+                              ),
+                            ))
                       : Icon(
                           Icons.water_drop_outlined,
                           color: product.tint,

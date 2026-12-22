@@ -1,0 +1,15 @@
+{
+  "fps": 30,
+  "scenes": [
+    "scenes/01-hook.html",
+    { "file": "scenes/02-how-scan.html", "transition": { "type": "crosswarp", "duration": 0.5, "ease": "inOutCubic", "params": {} } },
+    { "file": "scenes/03-how-report.html", "transition": { "type": "Directional", "duration": 0.5, "ease": "inOutCubic", "params": { "direction": [0, -1] } } },
+    { "file": "scenes/04-how-routine.html", "transition": { "type": "crosswarp", "duration": 0.5, "ease": "inOutCubic", "params": {} } },
+    { "file": "scenes/05-benefit-track.html", "transition": { "type": "Directional", "duration": 0.5, "ease": "inOutCubic", "params": { "direction": [0, -1] } } },
+    { "file": "scenes/06-benefit-hybrid.html", "transition": { "type": "fade", "duration": 0.5, "ease": "inOutCubic", "params": {} } },
+    { "file": "scenes/07-cta.html", "transition": { "type": "fade", "duration": 0.5, "ease": "inOutCubic", "params": {} } }
+  ],
+  "audio": [
+    { "file": "audio/carein_full_mix.wav", "start": 0, "volume": 1 }
+  ]
+}

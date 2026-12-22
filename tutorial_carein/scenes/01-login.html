@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><title>01 Onboarding & Login — Carein Tutorial</title>
+<style>html,body{margin:0;height:100%;background:#000;display:grid;place-items:center}canvas{display:block;width:min(100vw,100vh*16/9);aspect-ratio:16/9}</style>
+</head><body><canvas id="c"></canvas>
+<script type="module">
+import { W, H, CAREIN, loadCareinFonts, loadImage, font, roundRectPath, drawAuroraBg, drawGlassCard, drawPhoneFrame, drawTutorialSidebar, drawTouchCursor } from './tutorial_shared.js';
+
+const params = new URLSearchParams(location.search), SCALE = parseFloat(params.get('scale') || '1');
+const cv = document.querySelector('#c'), ctx = cv.getContext('2d');
+cv.width = Math.round(W * SCALE); cv.height = Math.round(H * SCALE);
+
+const B = { slideNext: 9.0, tapStart: 13.5, typeEmail: 17.5, tapLogin: 26.0, END: 34.0 };
+window.TOTAL = B.END;
+
+let motionMod, logoImg;
+
+const WAYPOINTS = [
+  { t: 0, x: 435, y: 895 },
+  { t: 8.2, x: 435, y: 895 },
+  { t: 9.0, x: 435, y: 895 },
+  { t: 12.6, x: 435, y: 895 },
+  { t: 13.5, x: 435, y: 895 },
+  { t: 16.5, x: 435, y: 450 },
+  { t: 24.5, x: 435, y: 450 },
+  { t: 26.0, x: 435, y: 690 },
+  { t: 34.0, x: 435, y: 690 },
+];
+const TAPS = [B.slideNext, B.tapStart, B.typeEmail, B.tapLogin];
+
+function drawScene(t) {
+  const { prog, clamp } = motionMod;
+  drawAuroraBg(ctx, t, { shift: 0.1 });
+
+  const activeIdx = t < B.tapStart ? 0 : (t < 24.5 ? 1 : 2);
+  drawTutorialSidebar(ctx, t, {
+    stepLabel: 'LANGKAH 01 / 08 · ONBOARDING & LOGIN',
+    title1: 'Onboarding &',
+    title2: 'Login Akun Carein',
+    activeIdx,
+    logoImg,
+    bullets: [
+      { title: '3 Slide Pengenalan Fitur', desc: 'AI Face Mesh, Rutinitas AM/PM, dan Grafik Progres.' },
+      { title: 'Masuk dengan Email & Sandi', desc: 'Login atau daftar akun baru yang tersinkron Supabase.' },
+      { title: 'Login Cepat via Google', desc: 'Satu ketukan masuk menggunakan akun Gmail kamu.' },
+    ],
+  });
+
+  const phone = drawPhoneFrame(ctx, 180, 65, 510, 950);
+  const { sx, sy, sw, sh } = phone;
+
+  if (t < B.tapStart + 0.25) {
+    // Real OnboardingScreen layout
+    if (logoImg) ctx.drawImage(logoImg, sx + 26, sy + 46, 36, 36);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = CAREIN.navy; ctx.font = font(700, 22);
+    ctx.fillText('Carein', sx + 70, sy + 64);
+    ctx.textAlign = 'right'; ctx.fillStyle = CAREIN.grey; ctx.font = font(600, 16);
+    ctx.fillText('Lewati', sx + sw - 26, sy + 64);
+
+    const slide = t < B.slideNext + 0.2 ? 0 : 2;
+    const badge = slide === 0 ? 'AI Face Mesh · 468 Titik' : 'Progres & Privasi Terjaga';
+    roundRectPath(ctx, sx + 26, sy + 114, 240, 34, 17);
+    ctx.fillStyle = 'rgba(255,255,255,0.88)'; ctx.fill();
+    ctx.textAlign = 'left'; ctx.fillStyle = CAREIN.primary; ctx.font = font(700, 14);
+    ctx.fillText(badge, sx + 42, sy + 131);
+
+    ctx.fillStyle = CAREIN.navy; ctx.font = font(700, 34); ctx.textBaseline = 'top';
+    ctx.fillText(slide === 0 ? 'Pindai Wajahmu' : 'Pantau Perubahan', sx + 26, sy + 166);
+    ctx.font = font(500, 32);
+    ctx.fillText(slide === 0 ? 'Secara Objektif' : 'Kulitmu', sx + 26, sy + 208);
+
+    // Center highlight card
+    drawGlassCard(ctx, sx + 26, sy + 275, sw - 52, 410, 28, { fill: 'rgba(255,255,255,0.86)' });
+    if (logoImg) ctx.drawImage(logoImg, sx + sw / 2 - 44, sy + 305, 88, 88);
+    ctx.fillStyle = CAREIN.grey; ctx.font = font(500, 17); ctx.textAlign = 'center';
+    ctx.fillText(slide === 0 ? 'Deteksi AI real-time & akurat' : 'Grafik tren skor kesehatan kulit', sx + sw / 2, sy + 430);
+    ctx.fillText(slide === 0 ? 'Auto Retina Flash di tempat redup' : 'Pilihan privasi Cloud atau Lokal HP', sx + sw / 2, sy + 470);
+    ctx.fillText(slide === 0 ? 'Hasil analisis dalam hitungan detik' : 'Skrining edukatif non-medis', sx + sw / 2, sy + 510);
+
+    // 3 indicator dots
+    for (let d = 0; d < 3; d++) {
+      roundRectPath(ctx, sx + sw / 2 - 32 + d * 24, sy + 725, d === slide ? 20 : 8, 8, 4);
+      ctx.fillStyle = d === slide ? CAREIN.primary : '#D6DCEB'; ctx.fill();
+    }
+
+    const bg = ctx.createLinearGradient(sx + 26, 0, sx + sw - 26, 0);
+    bg.addColorStop(0, CAREIN.primary); bg.addColorStop(1, CAREIN.secondary);
+    roundRectPath(ctx, sx + 26, sy + sh - 108, sw - 52, 62, 31);
+    ctx.fillStyle = bg; ctx.fill();
+    ctx.fillStyle = '#FFF'; ctx.font = font(700, 20); ctx.textBaseline = 'middle';
+    ctx.fillText(slide === 0 ? 'Lanjut' : 'Mulai Sekarang', sx + sw / 2, sy + sh - 77);
+  } else {
+    // Real LoginScreen layout
+    if (logoImg) ctx.drawImage(logoImg, sx + 30, sy + 64, 42, 42);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = CAREIN.navy; ctx.font = font(700, 24);
+    ctx.fillText('Carein', sx + 82, sy + 85);
+
+    ctx.fillStyle = CAREIN.grey; ctx.font = font(500, 16);
+    ctx.fillText('Analisis Kulit Wajah AI', sx + 30, sy + 145);
+    ctx.fillStyle = CAREIN.navy; ctx.font = font(800, 32);
+    ctx.fillText('Masuk ke Carein', sx + 30, sy + 185);
+
+    drawGlassCard(ctx, sx + 30, sy + 245, sw - 60, 74, 18, { fill: '#FFF', shadowBlur: 10 });
+    ctx.fillStyle = CAREIN.lightGrey; ctx.font = font(600, 13); ctx.fillText('EMAIL', sx + 48, sy + 266);
+    const em = 'aisyah.carein@gmail.com';
+    const tc = Math.floor(em.length * clamp(prog(t, B.typeEmail, B.typeEmail + 3.2)));
+    ctx.fillStyle = CAREIN.navy; ctx.font = font(600, 19);
+    ctx.fillText(em.slice(0, tc) || 'nama@email.com', sx + 48, sy + 294);
+
+    drawGlassCard(ctx, sx + 30, sy + 336, sw - 60, 74, 18, { fill: '#FFF', shadowBlur: 10 });
+    ctx.fillStyle = CAREIN.lightGrey; ctx.font = font(600, 13); ctx.fillText('KATA SANDI', sx + 48, sy + 357);
+    ctx.fillStyle = CAREIN.navy; ctx.font = font(700, 20);
+    ctx.fillText(t > B.typeEmail + 3.5 ? '••••••••••' : 'Minimal 6 karakter', sx + 48, sy + 385);
+
+    const bg = ctx.createLinearGradient(sx + 30, 0, sx + sw - 30, 0);
+    bg.addColorStop(0, CAREIN.primary); bg.addColorStop(1, CAREIN.secondary);
+    roundRectPath(ctx, sx + 30, sy + 448, sw - 60, 64, 32);
+    ctx.fillStyle = bg; ctx.fill();
+    ctx.textAlign = 'center'; ctx.fillStyle = '#FFF'; ctx.font = font(700, 20);
+    ctx.fillText('Masuk', sx + sw / 2, sy + 480);
+
+    ctx.fillStyle = CAREIN.lightGrey; ctx.font = font(500, 15);
+    ctx.fillText('atau', sx + sw / 2, sy + 542);
+
+    drawGlassCard(ctx, sx + 30, sy + 574, sw - 60, 62, 31, { fill: '#FFF', shadowBlur: 10 });
+    ctx.fillStyle = CAREIN.navy; ctx.font = font(700, 19);
+    ctx.fillText('G   Masuk dengan Google', sx + sw / 2, sy + 605);
+  }
+
+  phone.close();
+  drawTouchCursor(ctx, t, WAYPOINTS, TAPS, motionMod);
+}
+
+window.renderAt = function(t) { ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0); drawScene(t); };
+window.ready = Promise.all([
+  import('/__motlab/motion.js').then(m => { motionMod = m; }),
+  loadCareinFonts(),
+  loadImage('../assets/carein_logo.png').then(img => { logoImg = img; }),
+]).then(() => {
+  if (params.has('t') || window.top !== window) window.renderAt(parseFloat(params.get('t') || '0'));
+  else requestAnimationFrame(function loop(ms) { window.renderAt((ms / 1000) % B.END); requestAnimationFrame(loop); });
+  return true;
+});
+</script></body></html>

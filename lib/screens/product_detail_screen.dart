@@ -148,12 +148,19 @@ class ProductDetailScreen extends StatelessWidget {
         boxShadow: AppTheme.softShadow,
       ),
       clipBehavior: Clip.antiAlias,
-      child: product.imageAsset != null
-          ? Image.asset(
-              product.imageAsset!,
-              fit: BoxFit.contain,
-              errorBuilder: (context, error, stackTrace) => _fallbackImage(),
-            )
+      child: product.imageAsset != null && product.imageAsset!.isNotEmpty
+          ? (product.imageAsset!.startsWith('http://') ||
+                  product.imageAsset!.startsWith('https://')
+              ? Image.network(
+                  product.imageAsset!,
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) => _fallbackImage(),
+                )
+              : Image.asset(
+                  product.imageAsset!,
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) => _fallbackImage(),
+                ))
           : _fallbackImage(),
     );
   }

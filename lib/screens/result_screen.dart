@@ -502,7 +502,7 @@ class _ResultScreenState extends State<ResultScreen> {
                                           MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(
-                                          'Fokus: ${shortMetricName(activeMetric.label)} (${(activeMetric.value * 100).round()}%)',
+                                          'Ringkasan AI · ${shortMetricName(activeMetric.label)} (${(activeMetric.value * 100).round()}%)',
                                           style: GoogleFonts.plusJakartaSans(
                                             fontSize: 12.5,
                                             fontWeight: FontWeight.w700,
@@ -510,11 +510,11 @@ class _ResultScreenState extends State<ResultScreen> {
                                           ),
                                         ),
                                         Text(
-                                          activeMetric.level,
+                                          _indonesianLevel(activeMetric.level),
                                           style: GoogleFonts.plusJakartaSans(
                                             fontSize: 11.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: AppColors.primary,
+                                            fontWeight: FontWeight.w700,
+                                            color: _levelColor(activeMetric.level),
                                           ),
                                         ),
                                       ],
@@ -532,7 +532,59 @@ class _ResultScreenState extends State<ResultScreen> {
                                 ),
                               ),
 
-                            const SizedBox(height: 14),
+                            const SizedBox(height: 16),
+
+                            // ── Detail Penjelasan Lengkap Setiap Parameter (saat tarik ke atas) ──
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'Detail Penjelasan 6 Parameter',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.textPrimary(context),
+                                  ),
+                                ),
+                                Row(
+                                  children: [
+                                    Icon(
+                                      Icons.keyboard_arrow_up_rounded,
+                                      size: 16,
+                                      color: AppTheme.textSecondary(context),
+                                    ),
+                                    Text(
+                                      'Tarik ke atas',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppTheme.textSecondary(context),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+
+                            for (int i = 0; i < metrics.length; i++) ...[
+                              _ParameterDetailCard(
+                                metric: metrics[i],
+                                color: auroraMetricColor(metrics[i].label),
+                                isSelected: i == activeIdx,
+                                explanation: _metricExplanation(metrics[i]),
+                                ingredientTip: _metricIngredientTip(metrics[i]),
+                                levelLabel: _indonesianLevel(metrics[i].level),
+                                levelColor: _levelColor(metrics[i].level),
+                                onTap: () {
+                                  ThemeController.triggerHaptic();
+                                  setState(() => _selectedMetricIdx = i);
+                                },
+                              ),
+                              const SizedBox(height: 10),
+                            ],
+
+                            const SizedBox(height: 8),
 
                             // Primary Gradient Pill CTA
                             GestureDetector(
@@ -549,16 +601,11 @@ class _ResultScreenState extends State<ResultScreen> {
                                     const EdgeInsets.symmetric(vertical: 14),
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(999),
-                                  gradient: const LinearGradient(
-                                    colors: [
-                                      Color(0xFF9C7CF2),
-                                      Color(0xFF7C96F7),
-                                    ],
-                                  ),
+                                  gradient: ThemeController.palette.brandGradient,
                                   boxShadow: [
                                     BoxShadow(
-                                      color: AppColors.auroraViolet
-                                          .withValues(alpha: 0.42),
+                                      color: ThemeController.palette.primary
+                                          .withValues(alpha: 0.38),
                                       blurRadius: 20,
                                       offset: const Offset(0, 8),
                                     ),
@@ -639,6 +686,276 @@ class _ResultScreenState extends State<ResultScreen> {
           Icons.face_retouching_natural_rounded,
           size: 110,
           color: AppColors.primary.withValues(alpha: 0.45),
+        ),
+      ),
+    );
+  }
+
+  String _indonesianLevel(String level) {
+    final l = level.toLowerCase();
+    if (l.contains('high')) return 'Tinggi';
+    if (l.contains('moderate') || l.contains('medium')) return 'Sedang';
+    return 'Rendah';
+  }
+
+  Color _levelColor(String level) {
+    final l = level.toLowerCase();
+    if (l.contains('high')) return AppColors.danger;
+    if (l.contains('moderate') || l.contains('medium')) return AppColors.warning;
+    return AppColors.success;
+  }
+
+  String _metricExplanation(SkinMetric m) {
+    final l = m.label.toLowerCase();
+    final pct = (m.value * 100).round();
+    final isHigh = pct >= 65;
+    final isMod = pct >= 35 && pct < 65;
+
+    if (l.contains('acne') || l.contains('jerawat')) {
+      if (isHigh) {
+        return 'Terdeteksi jerawat aktif/inflamasi cukup tinggi ($pct%). Hindari memencet jerawat, jaga kebersihan wajah, dan gunakan bahan penenang serta pembersih pori lembut.';
+      }
+      if (isMod) {
+        return 'Terlihat beberapa bintik jerawat ringan atau komedo ($pct%). Rutin mencuci wajah 2x sehari dan gunakan eksfoliasi lembut untuk mencegah penyumbatan pori.';
+      }
+      return 'Area wajah relatif bersih dari jerawat aktif ($pct%). Pertahankan rutinitas pembersihan lembut agar pori tetap bersih.';
+    }
+
+    if (l.contains('oil') || l.contains('minyak')) {
+      if (isHigh) {
+        return 'Produksi sebum/kilap minyak cukup tinggi ($pct%), terutama di zona T. Gunakan pelembap bertekstur gel oil-free dan hindari mencuci muka terlalu sering.';
+      }
+      if (isMod) {
+        return 'Kadar minyak dalam batas sedang ($pct%). Seimbangkan hidrasi dengan pelembap ringan agar kelenjar minyak tidak memproduksi sebum berlebih.';
+      }
+      return 'Kadar minyak kulit terkontrol dengan baik ($pct%) tanpa kilap berlebih. Pertahankan kelembapan alami kulit.';
+    }
+
+    if (l.contains('dull') || l.contains('kusam') || l.contains('hidrasi')) {
+      if (isHigh) {
+        return 'Kulit tampak kurang cerah/kusam ($pct%), menandakan hidrasi kurang optimal atau penumpukan sel kulit mati. Perbanyak hidrasi & rutin pakai sunscreen.';
+      }
+      if (isMod) {
+        return 'Tingkat kekusaman sedang ($pct%). Tambahkan serum pencerah lembut dan pastikan perlindungan UV setiap pagi agar kulit lebih segar.';
+      }
+      return 'Kecerahan dan hidrasi kulit terlihat baik ($pct%). Kulit tampak segar dan tidak kusam.';
+    }
+
+    if (l.contains('spot') || l.contains('flek') || l.contains('noda')) {
+      if (isHigh) {
+        return 'Terdeteksi noda gelap/hiperpigmentasi bekas jerawat atau paparan UV ($pct%). Wajib gunakan sunscreen SPF 50+ dan serum pencerah bertahap.';
+      }
+      if (isMod) {
+        return 'Terdapat sedikit noda gelap halus ($pct%). Re-apply sunscreen di siang hari untuk mencegah flek semakin menggelap.';
+      }
+      return 'Rona warna kulit cukup merata dengan noda gelap minimal ($pct%).';
+    }
+
+    if (l.contains('red') || l.contains('kemerahan') || l.contains('barrier')) {
+      if (isHigh) {
+        return 'Kemerahan/sensitivitas kulit terdeteksi tinggi ($pct%). Hindari produk beralkohol/fragrance keras dan fokus pada pemulihan skin barrier.';
+      }
+      if (isMod) {
+        return 'Terdapat kemerahan ringan di beberapa area ($pct%). Gunakan produk dengan bahan penenang untuk menjaga kenyamanan kulit.';
+      }
+      return 'Kemerahan minimal ($pct%), menandakan skin barrier dalam kondisi tenang dan sehat.';
+    }
+
+    // Texture
+    if (isHigh) {
+      return 'Permukaan tekstur kulit/pori terlihat cukup kasar ($pct%). Eksfoliasi lembut 1–2x seminggu dan hidrasi yang cukup membantu menghaluskan tekstur.';
+    }
+    if (isMod) {
+      return 'Tekstur kulit cukup merata dengan sedikit pori terlihat ($pct%). Jaga kelembapan kulit agar tekstur semakin halus.';
+    }
+    return 'Permukaan tekstur kulit tampak halus dan pori-pori terjaga dengan baik ($pct%).';
+  }
+
+  String _metricIngredientTip(SkinMetric m) {
+    final l = m.label.toLowerCase();
+    if (l.contains('acne') || l.contains('jerawat')) {
+      return 'Salicylic Acid (BHA) · Centella · Niacinamide';
+    }
+    if (l.contains('oil') || l.contains('minyak')) {
+      return 'Niacinamide · Zinc PCA · Oil-Free Gel';
+    }
+    if (l.contains('dull') || l.contains('kusam') || l.contains('hidrasi')) {
+      return 'Hyaluronic Acid · Vitamin C · Sunscreen SPF 50+';
+    }
+    if (l.contains('spot') || l.contains('flek') || l.contains('noda')) {
+      return 'Niacinamide · Alpha Arbutin · Tranexamic Acid';
+    }
+    if (l.contains('red') || l.contains('kemerahan') || l.contains('barrier')) {
+      return '5X Ceramide · Panthenol · Centella Asiatica';
+    }
+    return 'PHA / BHA Lembut · Ceramide · Peptide';
+  }
+}
+
+class _ParameterDetailCard extends StatelessWidget {
+  const _ParameterDetailCard({
+    required this.metric,
+    required this.color,
+    required this.isSelected,
+    required this.explanation,
+    required this.ingredientTip,
+    required this.levelLabel,
+    required this.levelColor,
+    required this.onTap,
+  });
+
+  final SkinMetric metric;
+  final Color color;
+  final bool isSelected;
+  final String explanation;
+  final String ingredientTip;
+  final String levelLabel;
+  final Color levelColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = AppTheme.isDark(context);
+    final pct = (metric.value * 100).round();
+
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: dark
+              ? AppColors.darkSurfaceElevated.withValues(alpha: 0.85)
+              : Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: isSelected
+                ? color
+                : (dark ? AppColors.darkBorder : AppColors.border),
+            width: isSelected ? 1.6 : 1.0,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF20263E).withValues(alpha: 0.05),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: dark ? 0.22 : 0.16),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(metric.icon, size: 18, color: color),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        shortMetricName(metric.label),
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.textPrimary(context),
+                        ),
+                      ),
+                      Text(
+                        metric.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 10.5,
+                          color: AppTheme.textSecondary(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Text(
+                  '$pct%',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.textPrimary(context),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: levelColor.withValues(alpha: dark ? 0.22 : 0.12),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    levelLabel,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: levelColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: LinearProgressIndicator(
+                value: metric.value.clamp(0.0, 1.0),
+                minHeight: 6,
+                backgroundColor:
+                    dark ? AppColors.darkBorder : color.withValues(alpha: 0.16),
+                valueColor: AlwaysStoppedAnimation<Color>(color),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              explanation,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 12,
+                height: 1.48,
+                color: AppTheme.textSecondary(context),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: dark
+                    ? AppColors.darkBg
+                    : const Color(0xFFF7F8FC),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.science_outlined, size: 13, color: color),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      'Saran bahan aktif: $ingredientTip',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.textPrimary(context),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

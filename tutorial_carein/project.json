@@ -1,0 +1,16 @@
+{
+  "fps": 24,
+  "scenes": [
+    "scenes/01-login.html",
+    { "file": "scenes/02-home.html", "transition": { "type": "crosswarp", "duration": 0.5, "ease": "inOutCubic", "params": {} } },
+    { "file": "scenes/03-scan.html", "transition": { "type": "Directional", "duration": 0.5, "ease": "inOutCubic", "params": { "direction": [-1, 0] } } },
+    { "file": "scenes/04-report.html", "transition": { "type": "crosswarp", "duration": 0.5, "ease": "inOutCubic", "params": {} } },
+    { "file": "scenes/05-products.html", "transition": { "type": "Directional", "duration": 0.5, "ease": "inOutCubic", "params": { "direction": [-1, 0] } } },
+    { "file": "scenes/06-routine.html", "transition": { "type": "crosswarp", "duration": 0.5, "ease": "inOutCubic", "params": {} } },
+    { "file": "scenes/07-history.html", "transition": { "type": "Directional", "duration": 0.5, "ease": "inOutCubic", "params": { "direction": [-1, 0] } } },
+    { "file": "scenes/08-profile.html", "transition": { "type": "fade", "duration": 0.5, "ease": "inOutCubic", "params": {} } }
+  ],
+  "audio": [
+    { "file": "audio/tutorial_full_mix.wav", "start": 0, "volume": 1 }
+  ]
+}

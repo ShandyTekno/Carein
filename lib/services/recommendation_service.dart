@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/dummy_models.dart';
 import '../theme/app_theme.dart';
+import 'product_catalog_service.dart';
 
 /// Service pintar untuk mengkurasi rekomendasi produk skincare
 /// yang dipersonalisasi secara spesifik berdasarkan KONDISI UTAMA KULIT
@@ -729,13 +730,36 @@ class RecommendationService {
       ];
     }
 
+    final extraMorning = ProductCatalogService.extraForProfile(
+      dominantProfile,
+      morning: true,
+    );
+    final extraNight = ProductCatalogService.extraForProfile(
+      dominantProfile,
+      morning: false,
+    );
+
+    final mergedMorning = <Product>[...morningProducts];
+    for (final p in extraMorning) {
+      if (!mergedMorning.any((e) => e.name.toLowerCase() == p.name.toLowerCase())) {
+        mergedMorning.add(p);
+      }
+    }
+
+    final mergedNight = <Product>[...nightProducts];
+    for (final p in extraNight) {
+      if (!mergedNight.any((e) => e.name.toLowerCase() == p.name.toLowerCase())) {
+        mergedNight.add(p);
+      }
+    }
+
     return RoutineRecommendation(
       skinType: skinType,
       score: score,
       primaryFocus: primaryFocus,
       focusDescription: focusDescription,
-      morningProducts: morningProducts,
-      nightProducts: nightProducts,
+      morningProducts: mergedMorning,
+      nightProducts: mergedNight,
       tierTitle: tierTitle,
       tierBadge: tierBadge,
       tierColor: tierColor,

@@ -30,4 +30,5 @@ flutter:
   uses-material-design: true
   assets:
     - assets/carein_logo.png
+    - assets/products_catalog.json
     - assets/products/

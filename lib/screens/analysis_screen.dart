@@ -52,6 +52,7 @@ class _AnalysisScreenState extends State<AnalysisScreen>
 
   // State pemindaian & flash
   bool _isScanning = false;
+  bool _isPickingFromGallery = false;
   bool _showTips = false;
   bool _flashEnabled = AppSettingsService.autoFlashOnScan;
   bool _isScreenFlashActive = false;
@@ -86,7 +87,9 @@ class _AnalysisScreenState extends State<AnalysisScreen>
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused) {
       _disposeCamera();
-    } else if (state == AppLifecycleState.resumed && !_isScanning) {
+    } else if (state == AppLifecycleState.resumed &&
+        !_isScanning &&
+        !_isPickingFromGallery) {
       _initCamera();
     }
   }
@@ -145,8 +148,7 @@ class _AnalysisScreenState extends State<AnalysisScreen>
         _selectedCameraIndex = frontIdx != -1 ? frontIdx : 0;
       }
 
-      await _stopLiveMeshStream(_cameraController);
-      await _cameraController?.dispose();
+      await _disposeCamera();
 
       final ImageFormatGroup formatGroup;
       if (kIsWeb) {
@@ -165,11 +167,14 @@ class _AnalysisScreenState extends State<AnalysisScreen>
         enableAudio: false,
         imageFormatGroup: formatGroup,
       );
-      _cameraController = controller;
 
       await controller.initialize();
-      if (!mounted) return;
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
       setState(() {
+        _cameraController = controller;
         _isCameraInitializing = false;
         _cameraError = null;
         _liveMesh = null;
@@ -236,13 +241,17 @@ class _AnalysisScreenState extends State<AnalysisScreen>
 
   Future<void> _disposeCamera() async {
     final ctrl = _cameraController;
+    if (ctrl == null) return;
     _cameraController = null;
-    if (ctrl != null) {
-      await _stopLiveMeshStream(ctrl);
-      try {
-        await ctrl.dispose();
-      } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _liveMesh = null;
+      });
     }
+    await _stopLiveMeshStream(ctrl);
+    try {
+      await ctrl.dispose();
+    } catch (_) {}
   }
 
   bool get _isFrontCamera {
@@ -258,19 +267,31 @@ class _AnalysisScreenState extends State<AnalysisScreen>
   }
 
   Future<void> _pickFromGallery() async {
-    if (_isScanning) return;
+    if (_isScanning || _isPickingFromGallery) return;
+    _isPickingFromGallery = true;
     try {
+      // Lepas kamera dengan aman sebelum membuka Galeri agar tidak crash disposed CameraController
+      await _disposeCamera();
+
       final picker = ImagePicker();
       final file = await picker.pickImage(
         source: ImageSource.gallery,
         imageQuality: 90,
       );
-      if (file == null || !mounted) return;
+      if (file == null || !mounted) {
+        _isPickingFromGallery = false;
+        if (mounted) _initCamera();
+        return;
+      }
       final bytes = await file.readAsBytes();
+      _isPickingFromGallery = false;
+      if (!mounted) return;
       await _runAnalysisWithBytes(bytes, fromGallery: true);
     } catch (e) {
+      _isPickingFromGallery = false;
       if (!mounted) return;
       setState(() => _scanError = 'Gagal membuka galeri: $e');
+      _initCamera();
     }
   }
 
@@ -405,9 +426,11 @@ class _AnalysisScreenState extends State<AnalysisScreen>
         ),
       );
 
-      if (mounted && _meshTracker.isSupported && !kIsWeb) {
+      if (mounted) {
         final activeCtrl = _cameraController;
-        if (activeCtrl != null && activeCtrl.value.isInitialized) {
+        if (activeCtrl == null || !activeCtrl.value.isInitialized) {
+          _initCamera();
+        } else if (_meshTracker.isSupported && !kIsWeb) {
           _startLiveMeshStream(activeCtrl);
         }
       }
@@ -419,11 +442,11 @@ class _AnalysisScreenState extends State<AnalysisScreen>
         _scanError = 'Validasi wajah gagal: $e';
         _statusText = 'Posisikan wajah di dalam bingkai';
       });
-      if (_meshTracker.isSupported && !kIsWeb) {
-        final activeCtrl = _cameraController;
-        if (activeCtrl != null && activeCtrl.value.isInitialized) {
-          _startLiveMeshStream(activeCtrl);
-        }
+      final activeCtrl = _cameraController;
+      if (activeCtrl == null || !activeCtrl.value.isInitialized) {
+        _initCamera();
+      } else if (_meshTracker.isSupported && !kIsWeb) {
+        _startLiveMeshStream(activeCtrl);
       }
     }
   }
