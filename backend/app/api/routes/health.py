@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.core.config import ACNE_ONNX_PATH, API_VERSION
+from app.core.config import ACNE_ONNX_PATH, API_VERSION, OILINESS_ONNX_PATH
 
 router = APIRouter()
 
@@ -19,8 +19,10 @@ def health_check():
     return {
         "status": "ok",
         "acne_engine": "YOLOv8n-ONNX" if ACNE_ONNX_PATH.exists() else "HSV+Blob",
+        "oiliness_engine": "MobileNetV3-Small-ONNX" if OILINESS_ONNX_PATH.exists() else "OpenCV Specular",
         "texture_engine": "LBP+Laplacian (OpenCV)",
         "onnx_ready": ACNE_ONNX_PATH.exists(),
+        "oiliness_onnx_ready": OILINESS_ONNX_PATH.exists(),
     }
 
 
@@ -30,7 +32,7 @@ def engine_info():
         "architecture": "FastAPI + ONNX Runtime (CPU) + OpenCV Hybrid",
         "engines": {
             "acne": "YOLOv8n (ONNX Runtime CPU)" if ACNE_ONNX_PATH.exists() else "OpenCV HSV+Blob (fallback)",
-            "oiliness": "OpenCV Specular Highlight Analysis (temporary)",
+            "oiliness": "MobileNetV3-Small (ONNX Runtime CPU)" if OILINESS_ONNX_PATH.exists() else "OpenCV Specular Highlight Analysis (temporary)",
             "dullness": "OpenCV HSV + LAB Color Space (temporary)",
             "dark_spot": "OpenCV Adaptive Thresholding + LAB (temporary)",
             "redness": "OpenCV RGB Erythema + HSV (temporary)",
@@ -38,5 +40,6 @@ def engine_info():
         },
         "models": {
             "acne": {"path": str(ACNE_ONNX_PATH), "exists": ACNE_ONNX_PATH.exists()},
+            "oiliness": {"path": str(OILINESS_ONNX_PATH), "exists": OILINESS_ONNX_PATH.exists()},
         },
     }

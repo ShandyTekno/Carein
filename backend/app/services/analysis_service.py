@@ -1,8 +1,8 @@
 from app.ai_engine.analyzers.acne import analyze_acne
+from app.ai_engine.analyzers.oiliness import analyze_oiliness
 from app.ai_engine.analyzers.opencv_legacy import (
     analyze_dark_spots,
     analyze_dullness,
-    analyze_oiliness,
     analyze_redness,
     analyze_texture,
 )
@@ -23,14 +23,18 @@ def _calculate_skin_score(
     return max(35, min(96, round(100 - weighted)))
 
 
-def _skin_type(oiliness: float, dullness: float) -> str:
+def _skin_type(oiliness: float, dullness: float, model_skin_type: str | None = None) -> str:
+    # Jika model oiliness.onnx cukup yakin, gunakan kelas dominan langsung (Dry/Normal/Combination/Oily)
+    if model_skin_type:
+        return model_skin_type
+    # Fallback OpenCV: pisahkan rentang Normal (25-45) dan Combination (45-65) agar tidak bentrok
     if oiliness >= 65:
         return "Oily"
-    if oiliness <= 30 and dullness >= 40:
+    if oiliness <= 25 or (oiliness <= 32 and dullness >= 45):
         return "Dry"
-    if 30 < oiliness < 65:
-        return "Combination"
-    return "Normal"
+    if oiliness <= 45:
+        return "Normal"
+    return "Combination"
 
 
 def _generate_insight(
@@ -72,20 +76,22 @@ def run_skin_analysis(image_bytes: bytes) -> dict:
     face_rgb = detect_face_region(img_rgb)
 
     acne_res = analyze_acne(face_rgb)
+    oil_res = analyze_oiliness(face_rgb)
+
     acne = float(round(acne_res["score"], 1))
     dullness = float(round(analyze_dullness(face_rgb), 1))
     dark_spot = float(round(analyze_dark_spots(face_rgb), 1))
     redness = float(round(analyze_redness(face_rgb), 1))
-    oiliness = float(round(analyze_oiliness(face_rgb), 1))
+    oiliness = float(round(oil_res["oiliness"], 1))
     texture = float(round(analyze_texture(face_rgb), 1))
 
-    skin_type_val = _skin_type(oiliness, dullness)
+    skin_type_val = _skin_type(oiliness, dullness, oil_res.get("skin_type"))
     score = _calculate_skin_score(acne, dullness, dark_spot, redness, oiliness, texture)
     insight = _generate_insight(skin_type_val, acne, oiliness, dullness, dark_spot, redness)
 
     engine_sources = {
         "acne": acne_res["source"],
-        "oiliness": "opencv",
+        "oiliness": oil_res["source"],
         "dullness": "opencv",
         "dark_spot": "opencv",
         "redness": "opencv",
@@ -109,7 +115,7 @@ def run_skin_analysis(image_bytes: bytes) -> dict:
             "insight": insight,
             "metrics": [
                 {"label": "Acne (Jerawat)", "value": acne, "level": level_label(acne), "source": acne_res["source"]},
-                {"label": "Oiliness (Minyak)", "value": oiliness, "level": level_label(oiliness), "source": "opencv"},
+                {"label": "Oiliness (Minyak)", "value": oiliness, "level": level_label(oiliness), "source": oil_res["source"]},
                 {"label": "Dullness (Kusam)", "value": dullness, "level": level_label(dullness), "source": "opencv"},
                 {"label": "Dark Spots (Flek Hitam)", "value": dark_spot, "level": level_label(dark_spot), "source": "opencv"},
                 {"label": "Redness (Kemerahan)", "value": redness, "level": level_label(redness), "source": "opencv"},

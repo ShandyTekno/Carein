@@ -1,0 +1,19 @@
+{
+  "model_name": "Carein Oiliness V1",
+  "architecture": "MobileNetV3-Small",
+  "format": "onnx",
+  "input_size": 224,
+  "resize_method": "direct_bilinear",
+  "output_type": "raw_logits",
+  "mean": [0.485, 0.456, 0.406],
+  "std": [0.229, 0.224, 0.225],
+  "classes": ["dry", "normal", "combination", "oily"],
+  "weights": {
+    "dry": 5,
+    "normal": 28,
+    "combination": 55,
+    "oily": 95
+  },
+  "min_confidence": 0.45,
+  "note": "Indeks oiliness visual (0-100); bukan pengukuran sebumeter klinis."
+}
