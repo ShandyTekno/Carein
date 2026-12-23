@@ -13,14 +13,16 @@ import 'theme/theme_controller.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Muat preferensi tema, pengaturan sistem, notifikasi terjadwal, katalog produk, & riwayat lokal
+  // Muat preferensi tema, pengaturan sistem, notifikasi terjadwal & katalog produk
   await ThemeController.initialize();
   await AppSettingsService.initialize();
   await NotificationService.initialize();
-  await AnalysisService.loadLocalHistory();
 
   // Inisialisasi Supabase (jika kredensial sudah diisi di SupabaseConfig)
   await SupabaseConfig.initialize();
+
+  // Setelah Supabase, karena riwayat lokal disimpan per akun
+  await AnalysisService.loadLocalHistory();
 
   // Muat katalog produk tambahan (assets/products_catalog.json + tabel products Supabase)
   await ProductCatalogService.loadCatalog();

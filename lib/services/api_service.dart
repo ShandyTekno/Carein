@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import '../models/dummy_models.dart';
+import 'app_settings_service.dart';
 
 /// Konfigurasi URL backend Carein.
 /// - Production Cloud      → https://carein-7cc3c.containers.snapdeploy.app
@@ -118,6 +119,7 @@ class ApiAnalysisResult {
         level: level,
         value: value / 100.0,
         icon: _iconFor(label),
+        isEstimate: m['source'] == 'onnx_experimental',
       );
     }).toList();
 
@@ -140,6 +142,7 @@ class ApiAnalysisResult {
       metrics: metrics,
       insight: insight,
       imageUrl: imageUrl,
+      createdAt: now,
     );
   }
 
@@ -171,6 +174,11 @@ class SkinApiService {
     required Uint8List imageBytes,
     required String filename,
   }) async {
+    // Mode "Lokal HP Saja": foto tidak boleh keluar dari perangkat.
+    if (!AppSettingsService.savePhotosToCloud) {
+      return _analyzeOnDevice(imageBytes);
+    }
+
     // 1. Coba koneksi ke backend server terlebih dahulu
     try {
       final activeUrl = await ApiConfig.resolveActiveUrl();
@@ -196,7 +204,11 @@ class SkinApiService {
           debugPrint('[SkinApiService] ✅ Sukses diproses oleh Backend Server ($activeUrl)');
           return ApiAnalysisResult.fromJson(json, source: 'Backend Server ($activeUrl)');
         }
+        final noFace = noFaceMessage(response.statusCode, response.body);
+        if (noFace != null) throw SkinApiException(noFace);
       }
+    } on SkinApiException {
+      rethrow;
     } catch (e) {
       debugPrint('[SkinApiService] Server backend tidak merespons ($e). Beralih ke On-Device Engine...');
     }
@@ -206,6 +218,22 @@ class SkinApiService {
     debugPrint('[SkinApiService] ⚡ Menjalankan On-Device Computer Vision Analysis Engine...');
     return await _analyzeOnDevice(imageBytes);
   }
+
+  /// Pesan penolakan jika server menyatakan foto tidak memuat wajah, selain itu null.
+  @visibleForTesting
+  static String? noFaceMessage(int statusCode, String body) {
+    if (statusCode != 422) return null;
+    try {
+      final detail = (jsonDecode(body) as Map<String, dynamic>)['detail'];
+      if (detail is Map && detail['code'] == 'NO_FACE') {
+        return detail['message'] as String? ?? _noFaceText;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  static const _noFaceText =
+      'Wajah tidak terdeteksi. Ambil foto wajah dari depan dengan cahaya cukup.';
 
   /// On-Device Computer Vision Image Analysis Engine
   /// Mendeteksi jerawat, minyak, kelembapan, bintik hitam, dan tekstur langsung dari piksel foto.
@@ -218,7 +246,7 @@ class SkinApiService {
       final byteData = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
 
       if (byteData == null) {
-        return _fallbackResult();
+        throw SkinApiException('Foto tidak dapat dibaca. Coba ambil foto lain.');
       }
 
       final bytes = byteData.buffer.asUint8List();
@@ -268,6 +296,10 @@ class SkinApiService {
             gradientSum += (r - nextR).abs() + (r - downR).abs();
           }
         }
+      }
+
+      if (skinPixels < totalPixels * 0.12) {
+        throw SkinApiException(_noFaceText);
       }
 
       final validSkinCount = max(skinPixels, (totalPixels * 0.20).toInt());
@@ -402,9 +434,11 @@ class SkinApiService {
         insight: insight,
         source: 'On-Device AI Vision Engine',
       );
+    } on SkinApiException {
+      rethrow;
     } catch (e) {
       debugPrint('[SkinApiService] On-Device engine exception: $e');
-      return _fallbackResult();
+      throw SkinApiException('Foto gagal dianalisis. Coba ambil foto lain.');
     }
   }
 
@@ -447,16 +481,6 @@ class SkinApiService {
     };
 
     return 'Kulit $skinType: $detail${adviceMap[skinType] ?? ""}';
-  }
-
-  static ApiAnalysisResult _fallbackResult() {
-    return ApiAnalysisResult(
-      score: DummyData.latest.score,
-      skinType: DummyData.latest.skinType,
-      metrics: DummyData.latest.metrics,
-      insight: DummyData.latest.insight,
-      source: 'On-Device Fallback',
-    );
   }
 
   static Future<bool> isReachable() async {

@@ -133,7 +133,10 @@ class _HomeScreenState extends State<HomeScreen> {
             Stack(
               clipBehavior: Clip.none,
               children: [
-                AuroraGlassCard(
+                if (!AnalysisService.hasResult)
+                  _FirstScanCard(onScan: widget.onAnalyze)
+                else
+                  AuroraGlassCard(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
                   radius: 26,
                   child: Column(
@@ -384,14 +387,54 @@ class _HomeScreenState extends State<HomeScreen> {
               iconBg: const Color(0xFFFCECEF),
               iconColor: const Color(0xFFD96D78),
               title: 'Kurasi Produk Untukmu',
-              subtitle: '$totalProducts produk aman sesuai 6 metrik kulitmu',
-              pillText: '96% Cocok',
+              subtitle: AnalysisService.hasResult
+                  ? '$totalProducts produk sesuai 6 metrik kulitmu'
+                  : '$totalProducts produk dasar, scan untuk menyesuaikan',
+              pillText: 'Lihat',
               pillBg: const Color(0xFFE9F8F5),
               pillColor: const Color(0xFF2E8E7E),
               onTap: widget.onOpenProducts ?? () {},
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Pengganti kartu skor sebelum pengguna pernah memindai wajah.
+class _FirstScanCard extends StatelessWidget {
+  const _FirstScanCard({required this.onScan});
+
+  final VoidCallback onScan;
+
+  @override
+  Widget build(BuildContext context) {
+    return AuroraGlassCard(
+      padding: const EdgeInsets.all(20),
+      radius: 26,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Belum ada hasil scan',
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.textPrimary(context),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Pindai wajahmu untuk melihat skor dan 6 metrik kulit.',
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 12.5,
+              color: AppTheme.textSecondary(context),
+            ),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(onPressed: onScan, child: const Text('Mulai scan')),
+        ],
       ),
     );
   }

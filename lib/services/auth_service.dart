@@ -9,8 +9,8 @@ import 'analysis_service.dart';
 enum GoogleAuthStatus {
   /// Browser OAuth Google berhasil dibuka, menunggu redirect callback ke aplikasi
   oauthBrowserLaunched,
-  /// Fallback demo (Google Provider belum diaktifkan di Supabase Dashboard)
-  signedInDemo,
+  /// Google Provider belum diaktifkan di Supabase, pengguna masuk sebagai Tamu
+  signedInGuest,
 }
 
 class AuthService {
@@ -65,6 +65,13 @@ class AuthService {
 
     final user = client.auth.currentUser;
     if (user != null) {
+      if (user.isAnonymous) {
+        userNameNotifier.value = 'Tamu';
+        userEmailNotifier.value = '';
+        userAvatarNotifier.value = null;
+        return;
+      }
+
       final meta = user.userMetadata ?? {};
       String name = meta['full_name'] as String? ?? meta['name'] as String? ?? '';
       
@@ -111,13 +118,13 @@ class AuthService {
         }
       } else {
         debugPrint(
-            '[AuthService] Google OAuth belum diaktifkan di Supabase Dashboard. Menggunakan akun demo Google.');
+            '[AuthService] Google OAuth belum diaktifkan di Supabase Dashboard. Masuk sebagai Tamu.');
       }
     }
 
-    // Masuk dengan Akun Simulasi Google jika Provider Google belum di-enable di Supabase
-    userNameNotifier.value = 'Budi Santoso';
-    userEmailNotifier.value = 'budisantoso@gmail.com';
+    // Masuk sebagai Tamu jika Provider Google belum di-enable di Supabase
+    userNameNotifier.value = 'Tamu';
+    userEmailNotifier.value = '';
     userAvatarNotifier.value = null;
 
     if (client != null && client.auth.currentUser == null) {
@@ -128,7 +135,7 @@ class AuthService {
       }
     }
 
-    return GoogleAuthStatus.signedInDemo;
+    return GoogleAuthStatus.signedInGuest;
   }
 
   /// Login Manual via Email & Password
@@ -195,6 +202,10 @@ class AuthService {
   /// Logout Akun dan Reset Sesi
   static Future<void> signOut() async {
     final client = SupabaseConfig.client;
+
+    // Dijalankan sebelum sesi berakhir karena riwayat lokal disimpan per akun
+    await AnalysisService.endSession();
+
     if (client != null) {
       try {
         await client.auth.signOut();
@@ -202,9 +213,6 @@ class AuthService {
         debugPrint('Error signOut: $e');
       }
     }
-
-    // Reset riwayat dan status penyimpanan akun sebelumnya
-    AnalysisService.resetSession();
 
     // Reset info pengguna kembali ke Tamu
     userNameNotifier.value = 'Pengguna';

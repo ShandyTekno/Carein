@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../services/analysis_service.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_controller.dart';
@@ -112,7 +113,9 @@ class _MainShellState extends State<MainShell> {
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 680),
-          child: IndexedStack(
+          child: ValueListenableBuilder<int>(
+            valueListenable: AnalysisService.versionNotifier,
+            builder: (context, _, __) => IndexedStack(
             index: _index,
             children: [
               HomeScreen(
@@ -127,6 +130,7 @@ class _MainShellState extends State<MainShell> {
               HistoryScreen(onScan: _openScanner),
               ProfileScreen(onOpenHistory: () => _goTo(2)),
             ],
+            ),
           ),
         ),
       ),

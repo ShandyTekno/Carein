@@ -296,18 +296,20 @@ class _RoutineScreenState extends State<RoutineScreen> {
                           iconColor: ThemeController.palette.primary,
                           onTap: _openAddStepModal,
                         ),
-                        const SizedBox(width: 8),
-                        GlassCircleButton(
-                          icon: Icons.north_east_rounded,
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => ResultScreen(
-                                result: latest,
-                                fromHistory: true,
+                        if (AnalysisService.hasResult) ...[
+                          const SizedBox(width: 8),
+                          GlassCircleButton(
+                            icon: Icons.north_east_rounded,
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => ResultScreen(
+                                  result: latest,
+                                  fromHistory: true,
+                                ),
                               ),
                             ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ],

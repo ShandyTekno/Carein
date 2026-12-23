@@ -106,11 +106,18 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _loginGoogle() async {
+    final messenger = ScaffoldMessenger.of(context);
     setState(() => _isLoadingGoogle = true);
     try {
       final status = await AuthService.signInWithGoogle();
+      if (status == GoogleAuthStatus.signedInGuest) {
+        messenger.showSnackBar(const SnackBar(
+          content: Text('Login Google belum aktif. Kamu masuk sebagai Tamu.'),
+          behavior: SnackBarBehavior.floating,
+        ));
+      }
       if (!mounted) return;
-      if (status == GoogleAuthStatus.signedInDemo) {
+      if (status == GoogleAuthStatus.signedInGuest) {
         _goToHome();
       } else {
         _showSnack('Pilih akun Gmail Anda di browser untuk masuk...');

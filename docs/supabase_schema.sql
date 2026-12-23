@@ -49,19 +49,27 @@ CREATE POLICY "Users can delete own analyses"
 CREATE INDEX IF NOT EXISTS idx_skin_analysis_user_date
   ON public.skin_analysis (user_id, created_at DESC);
 
--- 4. Setup Supabase Storage Bucket untuk Foto Analisis (Opsional/Direkomendasikan)
--- Buat bucket public 'skin_photos' di Storage Supabase:
+-- 4. Storage foto wajah: bucket PRIVAT, tiap user hanya bisa mengakses foldernya sendiri.
+-- Aman dijalankan ulang, termasuk pada project yang bucket-nya sudah telanjur public.
 INSERT INTO storage.buckets (id, name, public)
-VALUES ('skin_photos', 'skin_photos', true)
-ON CONFLICT (id) DO NOTHING;
+VALUES ('skin_photos', 'skin_photos', false)
+ON CONFLICT (id) DO UPDATE SET public = false;
 
--- Policy agar user bisa upload foto ke bucket 'skin_photos'
+DROP POLICY IF EXISTS "Public can view skin photos" ON storage.objects;
+DROP POLICY IF EXISTS "Users can upload skin photos" ON storage.objects;
 CREATE POLICY "Users can upload skin photos"
   ON storage.objects FOR INSERT
-  TO authenticated, anon
-  WITH CHECK (bucket_id = 'skin_photos');
+  TO authenticated
+  WITH CHECK (bucket_id = 'skin_photos' AND (storage.foldername(name))[1] = auth.uid()::text);
 
-CREATE POLICY "Public can view skin photos"
+DROP POLICY IF EXISTS "Users can view own skin photos" ON storage.objects;
+CREATE POLICY "Users can view own skin photos"
   ON storage.objects FOR SELECT
-  TO public
-  USING (bucket_id = 'skin_photos');
+  TO authenticated
+  USING (bucket_id = 'skin_photos' AND (storage.foldername(name))[1] = auth.uid()::text);
+
+DROP POLICY IF EXISTS "Users can delete own skin photos" ON storage.objects;
+CREATE POLICY "Users can delete own skin photos"
+  ON storage.objects FOR DELETE
+  TO authenticated
+  USING (bucket_id = 'skin_photos' AND (storage.foldername(name))[1] = auth.uid()::text);

@@ -8,12 +8,16 @@ class SkinMetric {
     required this.level,
     required this.value,
     required this.icon,
+    this.isEstimate = false,
   });
 
   final String label;
   final String level; // Low / Moderate / High
   final double value; // 0.0 - 1.0
   final IconData icon;
+
+  /// True jika model metrik ini belum teruji terhadap penilaian manusia.
+  final bool isEstimate;
 
   Color get color {
     switch (level) {
@@ -35,7 +39,18 @@ class AnalysisResult {
     required this.metrics,
     required this.insight,
     this.imageUrl,
+    this.createdAt,
+    this.localOnly = false,
   });
+
+  /// Tampilan awal sebelum pengguna pernah memindai wajah.
+  static const empty = AnalysisResult(
+    date: 'Belum ada',
+    score: 0,
+    skinType: 'Belum diketahui',
+    metrics: [],
+    insight: 'Mulai pemindaian wajah pertamamu untuk melihat kondisi kulit.',
+  );
 
   final String date;
   final int score;
@@ -43,6 +58,23 @@ class AnalysisResult {
   final List<SkinMetric> metrics;
   final String insight;
   final String? imageUrl;
+  final DateTime? createdAt;
+
+  /// True jika hasil ini hanya ada di HP dan belum tersimpan di Supabase.
+  final bool localOnly;
+
+  AnalysisResult copyWith({String? imageUrl, bool? localOnly}) {
+    return AnalysisResult(
+      date: date,
+      score: score,
+      skinType: skinType,
+      metrics: metrics,
+      insight: insight,
+      imageUrl: imageUrl ?? this.imageUrl,
+      createdAt: createdAt,
+      localOnly: localOnly ?? this.localOnly,
+    );
+  }
 
   String get rating => score >= 80 ? 'Great' : (score >= 70 ? 'Good' : 'Fair');
 }

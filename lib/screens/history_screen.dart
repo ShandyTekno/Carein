@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../models/dummy_models.dart';
 import '../services/analysis_service.dart';
+import '../services/app_settings_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/aurora_widgets.dart';
 import 'result_screen.dart';
@@ -29,7 +30,19 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   void initState() {
     super.initState();
+    AnalysisService.versionNotifier.addListener(_syncFromCache);
     _loadHistory();
+  }
+
+  @override
+  void dispose() {
+    AnalysisService.versionNotifier.removeListener(_syncFromCache);
+    super.dispose();
+  }
+
+  /// Hasil scan baru atau pergantian akun langsung terlihat tanpa tarik-refresh.
+  void _syncFromCache() {
+    if (mounted) setState(() => _items = AnalysisService.history);
   }
 
   Future<void> _loadHistory() async {
@@ -64,7 +77,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700),
         ),
         content: Text(
-          'Semua riwayat analisis akan dihapus permanen. Lanjutkan?',
+          'Semua riwayat dan foto wajahmu akan dihapus permanen. Lanjutkan?',
           style: GoogleFonts.plusJakartaSans(fontSize: 13.5),
         ),
         actions: [
@@ -81,8 +94,18 @@ class _HistoryScreenState extends State<HistoryScreen> {
       ),
     );
     if (confirm != true) return;
-    await AnalysisService.clearHistory();
-    if (mounted) _loadHistory();
+    final status = await AnalysisService.clearHistory();
+    if (!mounted) return;
+    final message = switch (status) {
+      ClearHistoryStatus.success => 'Riwayat dan foto sudah dihapus.',
+      ClearHistoryStatus.photosRemain =>
+        'Riwayat dihapus, tetapi foto di cloud belum bisa dihapus.',
+      ClearHistoryStatus.failed =>
+        'Riwayat gagal dihapus. Periksa koneksi internet lalu coba lagi.',
+    };
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+    );
   }
 
   @override
@@ -126,7 +149,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
               // Editorial Headline
               Text(
-                'Tersimpan di Cloud Database Supabase',
+                AppSettingsService.savePhotosToCloud
+                    ? 'Tersimpan di Cloud Database Supabase'
+                    : 'Tersimpan di HP ini saja',
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w500,

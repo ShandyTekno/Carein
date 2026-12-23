@@ -186,6 +186,19 @@ class NotificationService {
     return scheduled;
   }
 
+  /// Minggu pukul 09:00 berikutnya. Harinya tetap, jadi penjadwalan ulang setiap
+  /// aplikasi dibuka tidak menggeser pengingat ke hari berikutnya.
+  @visibleForTesting
+  static tz.TZDateTime nextWeeklyScan(tz.TZDateTime now) {
+    final days = (DateTime.sunday - now.weekday) % 7;
+    final next = tz.TZDateTime(
+        now.location, now.year, now.month, now.day + days, 9);
+    return next.isAfter(now)
+        ? next
+        : tz.TZDateTime(
+            now.location, now.year, now.month, now.day + days + 7, 9);
+  }
+
   static Future<void> rescheduleAll() async {
     if (kIsWeb || !_initialized) return;
     final s = current;
@@ -243,7 +256,7 @@ class NotificationService {
           _idWeekly,
           'Saatnya Scan Wajah Mingguan Carein',
           'Pantau perkembangan skor kulit & 6 parameter dermatologismu minggu ini!',
-          _nextInstanceOfTime(const TimeOfDay(hour: 9, minute: 0)),
+          nextWeeklyScan(tz.TZDateTime.now(tz.local)),
           _details(),
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
           uiLocalNotificationDateInterpretation:
