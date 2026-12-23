@@ -44,7 +44,7 @@ try:
         analysis = data['analysis']
         print(f"Skin Score  : {analysis['score']}")
         print(f"Skin Type   : {analysis['skin_type']}")
-        print(f"Jerawat     : {analysis['acne']} ({next(m['level'] for m in analysis['metrics'] if m['label'] == 'Acne')})")
+        print(f"Jerawat     : {analysis['acne']} ({next(m['level'] for m in analysis['metrics'] if m['label'].startswith('Acne'))})")
         print(f"Oiliness    : {analysis['oiliness']}")
         print(f"Insight     : {analysis['insight'][:120]}...")
         print()

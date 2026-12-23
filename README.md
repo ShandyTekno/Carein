@@ -46,7 +46,7 @@ Saat server Python aktif dan terjangkau, foto dikirim ke endpoint `POST /analyze
 
 | Parameter | Metode / Model Aktif |
 | :--- | :--- |
-| **Acne (Jerawat)** | **Dual-Mode:** otomatis memakai **YOLOv8** (`backend/models/acne_yolov8n.pt`) jika tersedia; jika belum ada, otomatis fallback ke **OpenCV HSV Segmentation + Morphological Filter + BFS Blob Counting** |
+| **Acne (Jerawat)** | **Dual-Mode:** otomatis memakai model ONNX (`skin.onnx`, lalu `acne.onnx`) jika tersedia; jika belum ada, otomatis fallback ke **OpenCV HSV Segmentation + Morphological Filter + BFS Blob Counting** |
 | **Oiliness (Minyak)** | Deteksi *specular highlights* (pantulan cahaya berlebih) pada area kulit |
 | **Dullness (Kusam)** | Analisis distribusi *luminance* dan saturasi warna wajah |
 | **Dark Spots (Flek Hitam)** | *Adaptive thresholding* & kontras melanin lokal |
@@ -58,23 +58,17 @@ Jika backend Python sedang mati atau perangkat sedang offline (timeout ping `/he
 
 ---
 
-## Cara Memasang Model YOLOv8 Custom (Opsional)
+## Model AI di Backend
 
-Jika kamu memiliki model deteksi jerawat hasil training **YOLOv8** (misalnya dari Roboflow / Ultralytics):
+Letakkan model di `backend/models/`. Jika sebuah model tidak ada, metriknya otomatis memakai OpenCV.
 
-1. Salin file model hasil training (`best.pt`) dan ganti namanya menjadi:
-   ```text
-   backend/models/acne_yolov8n.pt
-   ```
-2. Install library `ultralytics` di environment Python backend:
-   ```powershell
-   pip install ultralytics
-   ```
-3. Jalankan ulang `python start_backend.py`. Jika berhasil, terminal akan menampilkan log:
-   ```text
-   ✅ YOLO model loaded: .../backend/models/acne_yolov8n.pt
-   ```
-   Cek juga di `http://127.0.0.1:8000/health` → field `"acne_engine"` akan berubah menjadi `"YOLOv8"`.
+| File | Metrik |
+| :--- | :--- |
+| `skin.onnx` + `skin_config.json` | Metrik pada daftar `enabled` dan `experimental` di `skin_config.json` |
+| `acne_v2.onnx` atau `acne.onnx` + `acne_config.json` | Jerawat (YOLOv8n), dipakai jika `skin.onnx` tidak ada |
+| `oiliness.onnx` + `oiliness_config.json` | Minyak dan tipe kulit, dipakai jika `skin.onnx` tidak ada |
+
+Cek model yang aktif di `http://127.0.0.1:8000/engine-info`.
 
 ---
 
@@ -136,7 +130,7 @@ Hasil APK akan tersedia di `build/app/outputs/flutter-apk/app-release.apk`.
 | :--- | :--- | :--- |
 | `GET` | `/` | Informasi dasar Carein API |
 | `GET` | `/health` | Cek status server & engine aktif (`YOLOv8` / `HSV+Blob`, `LBP+Laplacian`) |
-| `GET` | `/engine` | Detail spesifikasi engine analisis yang aktif |
+| `GET` | `/engine-info` | Detail spesifikasi engine analisis yang aktif |
 | `POST` | `/analyze` | Unggah foto wajah (`multipart/form-data`, field `file`) → hasil skor, 6 metrik, tipe kulit, dan insight |
 | `GET` | `/docs` | Swagger UI untuk pengujian API interaktif |
 
@@ -152,7 +146,7 @@ carein_flutter_frontend/
 ├── backend/
 │   ├── main.py                    # FastAPI server (YOLOv8 / OpenCV HSV+Blob + LBP)
 │   ├── requirements.txt           # Dependensi Python backend
-│   └── models/                    # Tempat meletakkan model acne_yolov8n.pt
+│   └── models/                    # Model ONNX (skin, acne, oiliness) dan konfigurasinya
 ├── docs/
 │   ├── RANCANGAN_SISTEM_CAREIN.md # Dokumentasi rancangan sistem
 │   └── supabase_schema.sql        # Skema tabel & RLS Supabase

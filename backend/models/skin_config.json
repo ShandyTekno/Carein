@@ -1,13 +1,9 @@
 {
-  "model_name": "Carein Unified 6-Param Skin Model",
+  "model_name": "skin_mobilenetv3_x5",
   "format": "onnx",
-  "input_name": "images",
-  "output_name": "scores",
   "input_size": 384,
-  "normalization": "0_1",
-  "mean": [0.485, 0.456, 0.406],
-  "std": [0.229, 0.224, 0.225],
-  "output_order": [
+  "input": "RGB 0-1 NCHW, crop detect_face_region",
+  "outputs": [
     "acne",
     "oiliness",
     "dullness",
@@ -15,6 +11,19 @@
     "redness",
     "texture"
   ],
-  "auto_scale_unit_to_100": true,
-  "note": "Urutan output [1, 6] dan normalisasi dapat diubah langsung di file ini."
+  "output_range": [
+    0,
+    1
+  ],
+  "enabled": [
+    "acne",
+    "oiliness",
+    "redness",
+    "texture"
+  ],
+  "experimental": [
+    "dullness"
+  ],
+  "is_smoke_test": false,
+  "note": "Skor skrining visual non-medis; bukan diagnosis klinis."
 }

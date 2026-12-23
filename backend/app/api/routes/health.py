@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 
+from app.ai_engine.analyzers.skin import skin_metric_sources
 from app.core.config import ACNE_ONNX_PATH, API_VERSION, OILINESS_ONNX_PATH, SKIN_ONNX_PATH
 
 router = APIRouter()
@@ -16,24 +17,27 @@ def read_root():
 
 @router.get("/health")
 def health_check():
-    skin_ready = SKIN_ONNX_PATH.exists()
-    acne_label = (
-        "Unified-6Param-ONNX (skin)"
-        if skin_ready
-        else (f"YOLOv8n-ONNX ({ACNE_ONNX_PATH.stem})" if ACNE_ONNX_PATH.exists() else "HSV+Blob")
-    )
+    skin = skin_metric_sources()
+    unified = "Unified-6Param-ONNX (skin)"
     return {
         "status": "ok",
-        "unified_skin_onnx": skin_ready,
-        "acne_engine": acne_label,
-        "oiliness_engine": "Unified-6Param-ONNX (skin)" if skin_ready else ("MobileNetV3-Small-ONNX" if OILINESS_ONNX_PATH.exists() else "OpenCV Specular"),
-        "texture_engine": "Unified-6Param-ONNX (skin)" if skin_ready else "LBP+Laplacian (OpenCV)",
-        "onnx_ready": skin_ready or ACNE_ONNX_PATH.exists(),
+        "unified_skin_onnx": bool(skin),
+        "acne_engine": unified if "acne" in skin else (
+            f"YOLOv8n-ONNX ({ACNE_ONNX_PATH.stem})" if ACNE_ONNX_PATH.exists() else "HSV+Blob"
+        ),
+        "oiliness_engine": unified if "oiliness" in skin else (
+            "MobileNetV3-Small-ONNX" if OILINESS_ONNX_PATH.exists() else "OpenCV Specular"
+        ),
+        "texture_engine": unified if "texture" in skin else "LBP+Laplacian (OpenCV)",
+        "onnx_ready": bool(skin) or ACNE_ONNX_PATH.exists(),
+        "skin_metrics": skin,
     }
 
 
 @router.get("/engine-info")
 def engine_info():
+    skin_names = {"onnx": "MobileNetV3-Large x5 (ONNX Runtime CPU)", "onnx_experimental": "MobileNetV3-Large x5 (perkiraan)"}
+    skin_engines = {m: skin_names[src] for m, src in skin_metric_sources().items()}
     return {
         "architecture": "FastAPI + ONNX Runtime (CPU) + OpenCV Hybrid",
         "engines": {
@@ -43,9 +47,11 @@ def engine_info():
             "dark_spot": "OpenCV Adaptive Thresholding + LAB (temporary)",
             "redness": "OpenCV RGB Erythema + HSV (temporary)",
             "texture": "OpenCV LBP + Laplacian Variance (temporary)",
+            **skin_engines,
         },
         "models": {
             "acne": {"path": str(ACNE_ONNX_PATH), "exists": ACNE_ONNX_PATH.exists()},
             "oiliness": {"path": str(OILINESS_ONNX_PATH), "exists": OILINESS_ONNX_PATH.exists()},
+            "skin": {"path": str(SKIN_ONNX_PATH), "exists": SKIN_ONNX_PATH.exists(), "metrics": skin_metric_sources()},
         },
     }

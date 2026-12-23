@@ -6,8 +6,8 @@ from app.ai_engine.analyzers.opencv_legacy import (
     analyze_redness,
     analyze_texture,
 )
-from app.ai_engine.analyzers.skin_multi import predict_skin_6param_onnx
-from app.utils.image_processing import detect_face_region, level_label, load_image_from_bytes
+from app.ai_engine.analyzers.skin import predict_skin_onnx
+from app.utils.image_processing import detect_face_region, ensure_face, level_label, load_image_from_bytes
 
 
 def _calculate_skin_score(
@@ -24,10 +24,20 @@ def _calculate_skin_score(
     return max(35, min(96, round(100 - weighted)))
 
 
-def _skin_type(oiliness: float, dullness: float, model_skin_type: str | None = None) -> str:
+def _skin_type(
+    oiliness: float, dullness: float, model_skin_type: str | None = None, from_skin_model: bool = False
+) -> str:
     # Jika model oiliness.onnx cukup yakin, gunakan kelas dominan langsung (Dry/Normal/Combination/Oily)
     if model_skin_type:
         return model_skin_type
+    # skin.onnx memakai skala penilaian 0-5 yang jarang melewati 65, jadi batasnya lebih rendah.
+    # Kering tidak bisa disimpulkan dari minyak sedikit saja, harus disertai kulit kusam.
+    if from_skin_model:
+        if oiliness >= 45:
+            return "Oily"
+        if oiliness >= 32:
+            return "Combination"
+        return "Dry" if dullness >= 45 else "Normal"
     # Fallback OpenCV: pisahkan rentang Normal (25-45) dan Combination (45-65) agar tidak bentrok
     if oiliness >= 65:
         return "Oily"
@@ -74,49 +84,41 @@ def _generate_insight(
 def run_skin_analysis(image_bytes: bytes) -> dict:
     """Jalankan pipeline Hybrid AI Engine (ONNX Runtime + OpenCV)."""
     img_rgb = load_image_from_bytes(image_bytes)
+    ensure_face(img_rgb)
     face_rgb = detect_face_region(img_rgb)
 
-    skin_6 = predict_skin_6param_onnx(face_rgb)
-    if skin_6 is not None:
-        s = skin_6["scores"]
-        acne = float(s.get("acne", 15.0))
-        oiliness = float(s.get("oiliness", 35.0))
-        dullness = float(s.get("dullness", 25.0))
-        dark_spot = float(s.get("dark_spot", 20.0))
-        redness = float(s.get("redness", 18.0))
-        texture = float(s.get("texture", 22.0))
-        src_map = {k: "onnx" for k in ["acne", "oiliness", "dullness", "dark_spot", "redness", "texture"]}
-        acne_engine_name = skin_6["engine"]
-        skin_type_val = _skin_type(oiliness, dullness)
+    skin = predict_skin_onnx(face_rgb)
+    oil_res = {} if "oiliness" in skin else analyze_oiliness(face_rgb)
+
+    if "acne" in skin:
+        acne_res = {**skin["acne"], "engine": "MobileNetV3-ONNX"}
     else:
         acne_res = analyze_acne(face_rgb)
-        oil_res = analyze_oiliness(face_rgb)
 
-        acne = float(round(acne_res["score"], 1))
-        dullness = float(round(analyze_dullness(face_rgb), 1))
-        dark_spot = float(round(analyze_dark_spots(face_rgb), 1))
-        redness = float(round(analyze_redness(face_rgb), 1))
-        oiliness = float(round(oil_res["oiliness"], 1))
-        texture = float(round(analyze_texture(face_rgb), 1))
-        src_map = {
-            "acne": acne_res["source"],
-            "oiliness": oil_res["source"],
-            "dullness": "opencv",
-            "dark_spot": "opencv",
-            "redness": "opencv",
-            "texture": "opencv",
-        }
-        acne_engine_name = acne_res["engine"]
-        skin_type_val = _skin_type(oiliness, dullness, oil_res.get("skin_type"))
+    engine_sources = {"acne": acne_res["source"]}
 
+    def pick(name: str, fallback, fallback_source: str = "opencv") -> float:
+        """Skor dari skin.onnx jika metriknya lolos uji, selain itu dari analyzer lama."""
+        res = skin.get(name)
+        engine_sources[name] = res["source"] if res else fallback_source
+        return float(round(res["score"] if res else fallback(face_rgb), 1))
+
+    acne = float(round(acne_res["score"], 1))
+    oiliness = pick("oiliness", lambda _: oil_res["oiliness"], oil_res.get("source", "opencv"))
+    dullness = pick("dullness", analyze_dullness)
+    dark_spot = pick("dark_spot", analyze_dark_spots)
+    redness = pick("redness", analyze_redness)
+    texture = pick("texture", analyze_texture)
+
+    skin_type_val = _skin_type(oiliness, dullness, oil_res.get("skin_type"), "oiliness" in skin)
     score = _calculate_skin_score(acne, dullness, dark_spot, redness, oiliness, texture)
     insight = _generate_insight(skin_type_val, acne, oiliness, dullness, dark_spot, redness)
 
     return {
         "status": "success",
         "message": "Analisis berhasil",
-        "acne_engine": acne_engine_name,
-        "engine_sources": src_map,
+        "acne_engine": acne_res["engine"],
+        "engine_sources": engine_sources,
         "analysis": {
             "score": score,
             "skin_type": skin_type_val,
@@ -128,12 +130,12 @@ def run_skin_analysis(image_bytes: bytes) -> dict:
             "texture": texture,
             "insight": insight,
             "metrics": [
-                {"label": "Acne (Jerawat)", "value": acne, "level": level_label(acne), "source": src_map["acne"]},
-                {"label": "Oiliness (Minyak)", "value": oiliness, "level": level_label(oiliness), "source": src_map["oiliness"]},
-                {"label": "Dullness (Kusam)", "value": dullness, "level": level_label(dullness), "source": src_map["dullness"]},
-                {"label": "Dark Spots (Flek Hitam)", "value": dark_spot, "level": level_label(dark_spot), "source": src_map["dark_spot"]},
-                {"label": "Redness (Kemerahan)", "value": redness, "level": level_label(redness), "source": src_map["redness"]},
-                {"label": "Texture Roughness (Tekstur)", "value": texture, "level": level_label(texture), "source": src_map["texture"]},
+                {"label": "Acne (Jerawat)", "value": acne, "level": level_label(acne), "source": engine_sources["acne"]},
+                {"label": "Oiliness (Minyak)", "value": oiliness, "level": level_label(oiliness), "source": engine_sources["oiliness"]},
+                {"label": "Dullness (Kusam)", "value": dullness, "level": level_label(dullness), "source": engine_sources["dullness"]},
+                {"label": "Dark Spots (Flek Hitam)", "value": dark_spot, "level": level_label(dark_spot), "source": engine_sources["dark_spot"]},
+                {"label": "Redness (Kemerahan)", "value": redness, "level": level_label(redness), "source": engine_sources["redness"]},
+                {"label": "Texture Roughness (Tekstur)", "value": texture, "level": level_label(texture), "source": engine_sources["texture"]},
             ],
         },
     }

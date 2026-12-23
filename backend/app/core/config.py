@@ -17,4 +17,5 @@ OILINESS_ONNX_PATH = MODELS_DIR / "oiliness.onnx"
 OILINESS_CONFIG_PATH = MODELS_DIR / "oiliness_config.json"
 
 MAX_IMAGE_DIM = 800
-API_VERSION = "4.1.0"
+MIN_SKIN_RATIO = 0.5  # tanpa wajah terdeteksi, bagian tengah foto minimal separuhnya warna kulit
+API_VERSION = "4.2.0"
