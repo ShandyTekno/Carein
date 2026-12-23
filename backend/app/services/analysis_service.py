@@ -6,6 +6,7 @@ from app.ai_engine.analyzers.opencv_legacy import (
     analyze_redness,
     analyze_texture,
 )
+from app.ai_engine.analyzers.skin_multi import predict_skin_6param_onnx
 from app.utils.image_processing import detect_face_region, level_label, load_image_from_bytes
 
 
@@ -75,34 +76,47 @@ def run_skin_analysis(image_bytes: bytes) -> dict:
     img_rgb = load_image_from_bytes(image_bytes)
     face_rgb = detect_face_region(img_rgb)
 
-    acne_res = analyze_acne(face_rgb)
-    oil_res = analyze_oiliness(face_rgb)
+    skin_6 = predict_skin_6param_onnx(face_rgb)
+    if skin_6 is not None:
+        s = skin_6["scores"]
+        acne = float(s.get("acne", 15.0))
+        oiliness = float(s.get("oiliness", 35.0))
+        dullness = float(s.get("dullness", 25.0))
+        dark_spot = float(s.get("dark_spot", 20.0))
+        redness = float(s.get("redness", 18.0))
+        texture = float(s.get("texture", 22.0))
+        src_map = {k: "onnx" for k in ["acne", "oiliness", "dullness", "dark_spot", "redness", "texture"]}
+        acne_engine_name = skin_6["engine"]
+        skin_type_val = _skin_type(oiliness, dullness)
+    else:
+        acne_res = analyze_acne(face_rgb)
+        oil_res = analyze_oiliness(face_rgb)
 
-    acne = float(round(acne_res["score"], 1))
-    dullness = float(round(analyze_dullness(face_rgb), 1))
-    dark_spot = float(round(analyze_dark_spots(face_rgb), 1))
-    redness = float(round(analyze_redness(face_rgb), 1))
-    oiliness = float(round(oil_res["oiliness"], 1))
-    texture = float(round(analyze_texture(face_rgb), 1))
+        acne = float(round(acne_res["score"], 1))
+        dullness = float(round(analyze_dullness(face_rgb), 1))
+        dark_spot = float(round(analyze_dark_spots(face_rgb), 1))
+        redness = float(round(analyze_redness(face_rgb), 1))
+        oiliness = float(round(oil_res["oiliness"], 1))
+        texture = float(round(analyze_texture(face_rgb), 1))
+        src_map = {
+            "acne": acne_res["source"],
+            "oiliness": oil_res["source"],
+            "dullness": "opencv",
+            "dark_spot": "opencv",
+            "redness": "opencv",
+            "texture": "opencv",
+        }
+        acne_engine_name = acne_res["engine"]
+        skin_type_val = _skin_type(oiliness, dullness, oil_res.get("skin_type"))
 
-    skin_type_val = _skin_type(oiliness, dullness, oil_res.get("skin_type"))
     score = _calculate_skin_score(acne, dullness, dark_spot, redness, oiliness, texture)
     insight = _generate_insight(skin_type_val, acne, oiliness, dullness, dark_spot, redness)
-
-    engine_sources = {
-        "acne": acne_res["source"],
-        "oiliness": oil_res["source"],
-        "dullness": "opencv",
-        "dark_spot": "opencv",
-        "redness": "opencv",
-        "texture": "opencv",
-    }
 
     return {
         "status": "success",
         "message": "Analisis berhasil",
-        "acne_engine": acne_res["engine"],
-        "engine_sources": engine_sources,
+        "acne_engine": acne_engine_name,
+        "engine_sources": src_map,
         "analysis": {
             "score": score,
             "skin_type": skin_type_val,
@@ -114,12 +128,12 @@ def run_skin_analysis(image_bytes: bytes) -> dict:
             "texture": texture,
             "insight": insight,
             "metrics": [
-                {"label": "Acne (Jerawat)", "value": acne, "level": level_label(acne), "source": acne_res["source"]},
-                {"label": "Oiliness (Minyak)", "value": oiliness, "level": level_label(oiliness), "source": oil_res["source"]},
-                {"label": "Dullness (Kusam)", "value": dullness, "level": level_label(dullness), "source": "opencv"},
-                {"label": "Dark Spots (Flek Hitam)", "value": dark_spot, "level": level_label(dark_spot), "source": "opencv"},
-                {"label": "Redness (Kemerahan)", "value": redness, "level": level_label(redness), "source": "opencv"},
-                {"label": "Texture Roughness (Tekstur)", "value": texture, "level": level_label(texture), "source": "opencv"},
+                {"label": "Acne (Jerawat)", "value": acne, "level": level_label(acne), "source": src_map["acne"]},
+                {"label": "Oiliness (Minyak)", "value": oiliness, "level": level_label(oiliness), "source": src_map["oiliness"]},
+                {"label": "Dullness (Kusam)", "value": dullness, "level": level_label(dullness), "source": src_map["dullness"]},
+                {"label": "Dark Spots (Flek Hitam)", "value": dark_spot, "level": level_label(dark_spot), "source": src_map["dark_spot"]},
+                {"label": "Redness (Kemerahan)", "value": redness, "level": level_label(redness), "source": src_map["redness"]},
+                {"label": "Texture Roughness (Tekstur)", "value": texture, "level": level_label(texture), "source": src_map["texture"]},
             ],
         },
     }

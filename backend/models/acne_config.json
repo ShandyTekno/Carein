@@ -1,5 +1,5 @@
 {
-  "model_name": "acne_yolov8n",
+  "model_name": "acne_yolov8n_v2",
   "format": "onnx",
   "input_size": 640,
   "conf_threshold": 0.25,

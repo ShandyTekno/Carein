@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.core.config import ACNE_ONNX_PATH, API_VERSION, OILINESS_ONNX_PATH
+from app.core.config import ACNE_ONNX_PATH, API_VERSION, OILINESS_ONNX_PATH, SKIN_ONNX_PATH
 
 router = APIRouter()
 
@@ -16,13 +16,19 @@ def read_root():
 
 @router.get("/health")
 def health_check():
+    skin_ready = SKIN_ONNX_PATH.exists()
+    acne_label = (
+        "Unified-6Param-ONNX (skin)"
+        if skin_ready
+        else (f"YOLOv8n-ONNX ({ACNE_ONNX_PATH.stem})" if ACNE_ONNX_PATH.exists() else "HSV+Blob")
+    )
     return {
         "status": "ok",
-        "acne_engine": "YOLOv8n-ONNX" if ACNE_ONNX_PATH.exists() else "HSV+Blob",
-        "oiliness_engine": "MobileNetV3-Small-ONNX" if OILINESS_ONNX_PATH.exists() else "OpenCV Specular",
-        "texture_engine": "LBP+Laplacian (OpenCV)",
-        "onnx_ready": ACNE_ONNX_PATH.exists(),
-        "oiliness_onnx_ready": OILINESS_ONNX_PATH.exists(),
+        "unified_skin_onnx": skin_ready,
+        "acne_engine": acne_label,
+        "oiliness_engine": "Unified-6Param-ONNX (skin)" if skin_ready else ("MobileNetV3-Small-ONNX" if OILINESS_ONNX_PATH.exists() else "OpenCV Specular"),
+        "texture_engine": "Unified-6Param-ONNX (skin)" if skin_ready else "LBP+Laplacian (OpenCV)",
+        "onnx_ready": skin_ready or ACNE_ONNX_PATH.exists(),
     }
 
 

@@ -1,0 +1,20 @@
+{
+  "model_name": "Carein Unified 6-Param Skin Model",
+  "format": "onnx",
+  "input_name": "images",
+  "output_name": "scores",
+  "input_size": 384,
+  "normalization": "0_1",
+  "mean": [0.485, 0.456, 0.406],
+  "std": [0.229, 0.224, 0.225],
+  "output_order": [
+    "acne",
+    "oiliness",
+    "dullness",
+    "dark_spot",
+    "redness",
+    "texture"
+  ],
+  "auto_scale_unit_to_100": true,
+  "note": "Urutan output [1, 6] dan normalisasi dapat diubah langsung di file ini."
+}
