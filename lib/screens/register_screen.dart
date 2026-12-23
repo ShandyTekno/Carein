@@ -157,8 +157,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     try {
       final status = await AuthService.signInWithGoogle();
       if (!mounted) return;
-      if (status == GoogleAuthStatus.signedInDemo) {
-        _showMessage('Berhasil masuk dengan Google!');
+      if (status == GoogleAuthStatus.signedInGuest) {
+        _showMessage('Login Google belum aktif. Kamu masuk sebagai Tamu.');
         Navigator.of(context).pushAndRemoveUntil(
           MaterialPageRoute(builder: (_) => const MainShell()),
           (route) => false,

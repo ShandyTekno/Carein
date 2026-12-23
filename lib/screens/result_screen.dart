@@ -870,7 +870,9 @@ class _ParameterDetailCard extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        metric.label,
+                        metric.isEstimate
+                            ? '${metric.label} · perkiraan'
+                            : metric.label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.plusJakartaSans(

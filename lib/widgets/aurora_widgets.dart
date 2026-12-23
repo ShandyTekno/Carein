@@ -825,7 +825,7 @@ String shortMetricName(String label) {
   final l = label.toLowerCase();
   if (l.contains('acne') || l.contains('jerawat')) return 'Jerawat';
   if (l.contains('oil') || l.contains('minyak')) return 'Minyak';
-  if (l.contains('dull') || l.contains('kusam')) return 'Hidrasi';
+  if (l.contains('dull') || l.contains('kusam')) return 'Kusam';
   if (l.contains('spot') || l.contains('flek')) return 'Noda Gelap';
   if (l.contains('red') || l.contains('kemerahan')) return 'Kemerahan';
   if (l.contains('texture') || l.contains('tekstur')) return 'Tekstur';

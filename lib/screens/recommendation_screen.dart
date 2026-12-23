@@ -97,7 +97,9 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
 
                 // Editorial Headline
                 Text(
-                  'Dipetakan dari 6 metrik kulitmu · ${routine.primaryFocus}',
+                  result.metrics.isEmpty
+                      ? 'Belum ada hasil scan · produk dasar untuk semua kulit'
+                      : 'Dipetakan dari 6 metrik kulitmu · ${routine.primaryFocus}',
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w500,

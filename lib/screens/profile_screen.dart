@@ -431,7 +431,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               style: GoogleFonts.nunito(fontSize: 13.5, fontWeight: FontWeight.w800, color: AppColors.navy),
                             ),
                             Text(
-                              'Evaluasi progres penyembuhan jerawat',
+                              'Setiap Minggu pukul 09:00',
                               style: GoogleFonts.nunito(fontSize: 11.5, color: AppColors.grey),
                             ),
                           ],
@@ -612,7 +612,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text('Keluar dari Akun?',
             style: GoogleFonts.nunito(fontWeight: FontWeight.w800)),
-        content: Text('Anda akan diarahkan kembali ke layar masuk.',
+        content: Text(
+            AuthService.userEmail.isEmpty
+                ? 'Kamu masuk sebagai Tamu, jadi riwayat di HP ini akan dihapus.'
+                : 'Anda akan diarahkan kembali ke layar masuk.',
             style: GoogleFonts.nunito()),
         actions: [
           TextButton(

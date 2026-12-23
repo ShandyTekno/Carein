@@ -402,7 +402,7 @@ class _AnalysisScreenState extends State<AnalysisScreen>
       final apiResult = await analysisFuture;
       if (!mounted || !_isScanning) return;
 
-      setState(() => _statusText = 'Menyimpan ke Cloud Supabase...');
+      setState(() => _statusText = 'Menyimpan hasil...');
       final analysisResult = apiResult.toAnalysisResult();
       await AnalysisService.saveAnalysis(analysisResult, imageBytes: bytes);
 
@@ -439,7 +439,7 @@ class _AnalysisScreenState extends State<AnalysisScreen>
       setState(() {
         _isScanning = false;
         _capturedBytes = null;
-        _scanError = 'Validasi wajah gagal: $e';
+        _scanError = e is SkinApiException ? e.message : 'Analisis gagal: $e';
         _statusText = 'Posisikan wajah di dalam bingkai';
       });
       final activeCtrl = _cameraController;
